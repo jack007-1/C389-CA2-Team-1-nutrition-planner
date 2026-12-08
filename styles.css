@@ -412,8 +412,7 @@ code,
 }
 
 .tag.mono-tag {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.74rem;
 }
 
 /* Sharp Buttons */
@@ -730,6 +729,12 @@ code,
   margin-top: 4px;
 }
 
+.calorie-hero-sub {
+  font-size: 0.82rem;
+  color: var(--ink-3);
+  margin-top: 6px;
+}
+
 .ring-wrap {
   position: relative;
   width: 104px;
@@ -775,9 +780,9 @@ code,
 /* 4-Column Stat Footer inside Hero Card */
 .hero-stats-strip {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
-  margin-top: 16px;
+  margin-top: 18px;
   padding-top: 14px;
   border-top: 1px solid var(--border);
 }
@@ -787,10 +792,8 @@ code,
 }
 
 .stat-cell-label {
-  font-size: 0.72rem;
+  font-size: 0.76rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--ink-3);
 }
 
@@ -809,16 +812,12 @@ code,
 .macro-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 12px;
+  gap: 18px;
+  margin-top: 18px;
 }
 
 .macro-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  padding: 13px 13px 12px;
-  box-shadow: var(--shadow-subtle);
+  min-width: 0;
 }
 
 .macro-top {
@@ -829,17 +828,19 @@ code,
 }
 
 .macro-name {
-  font-size: 0.78rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--ink-3);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-2);
 }
 
 .macro-dot {
   width: 8px;
   height: 8px;
-  border-radius: 2px;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
 .macro-main {
@@ -851,16 +852,15 @@ code,
 }
 
 .macro-val {
-  font-size: 1.2rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-size: 0.98rem;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .macro-pct {
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--ink-2);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--ink-3);
 }
 
 .macro-bar {
@@ -869,7 +869,7 @@ code,
   border-radius: 3px;
   background: var(--ring-track);
   overflow: hidden;
-  margin: 8px 0 6px;
+  margin: 7px 0 8px;
 }
 
 .macro-bar-fill {
@@ -923,6 +923,83 @@ code,
   font-size: 1.45rem;
   font-weight: 800;
   letter-spacing: -0.03em;
+}
+
+.spend-note {
+  margin: 10px 0 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.spend-note.danger { color: var(--danger); }
+.spend-note.warn { color: var(--warn); }
+
+.empty-note {
+  margin: 0;
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 0.88rem;
+  color: var(--ink-3);
+  background: var(--surface-alt);
+  border-radius: var(--radius-sm);
+}
+
+/* Compact home meal rows */
+.meal-simple {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.meal-simple:last-child {
+  border-bottom: none;
+}
+
+.meal-simple-icon {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  color: var(--ink-2);
+}
+
+.meal-simple-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.meal-simple-name {
+  font-weight: 600;
+  font-size: 0.94rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.meal-simple-sub {
+  font-size: 0.78rem;
+  color: var(--ink-3);
+  margin-top: 2px;
+}
+
+.meal-simple-nums {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.meal-simple-price {
+  font-size: 0.8rem;
+  color: var(--ink-3);
+  margin-top: 2px;
+}
+
+#home-recent-list.meal-list {
+  gap: 0;
 }
 
 .mini-cat-list {
@@ -1067,45 +1144,35 @@ code,
   top: 104px;
 }
 
-.intro-copy {
-  margin: 0 0 12px;
-  max-width: 65ch;
-  font-size: 0.88rem;
-  color: var(--ink-2);
-}
-
 .examples-label {
-  margin: 0 0 6px;
-  font-size: 0.74rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
   color: var(--ink-3);
 }
 
 .examples-list {
   list-style: none;
   padding: 0;
-  margin: 0 0 14px;
+  margin: 0 0 12px;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
 .example-chip {
-  width: 100%;
-  text-align: left;
-  padding: 7px 10px;
-  border-radius: var(--radius-sm);
+  padding: 6px 12px;
+  border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface-alt);
   color: var(--ink);
-  font-size: 0.85rem;
+  font: inherit;
+  font-size: 0.84rem;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
+  transition: border-color 0.12s ease, background 0.12s ease;
 }
 
 .example-chip:hover {
@@ -1114,26 +1181,50 @@ code,
 }
 
 .example-chip .copy-hint {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   font-weight: 600;
+  color: var(--ok);
+}
+
+.example-chip .copy-hint:empty {
+  display: none;
+}
+
+.example-chip.copied {
+  border-color: var(--ok-border);
+  background: var(--ok-bg);
+}
+
+.chat-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0 0 12px;
+  font-size: 0.8rem;
   color: var(--ink-3);
+}
+
+.chat-hint .ic {
+  width: 15px;
+  height: 15px;
   flex-shrink: 0;
+  margin-top: 1px;
 }
 
 #chat {
   width: 100%;
-  height: 54vh;
-  min-height: 410px;
-  max-height: 620px;
-  border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  height: calc(100vh - 360px);
+  min-height: 380px;
+  max-height: 600px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
   overflow: hidden;
   background: var(--surface);
 }
 
+/* The card above already shows the title, so hide the widget's own black header */
 #chat .chat-header {
-  gap: 2px;
+  display: none;
 }
 
 #chat .chat-header p {
@@ -1166,10 +1257,8 @@ code,
 }
 
 .kpi-label {
-  font-size: 0.74rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: 0.8rem;
+  font-weight: 600;
   color: var(--ink-3);
 }
 
@@ -1286,10 +1375,8 @@ code,
 }
 
 .data-table th {
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: 0.78rem;
+  font-weight: 600;
   color: var(--ink-3);
   background: var(--surface-alt);
 }
@@ -1297,7 +1384,7 @@ code,
 .data-table td.num,
 .data-table th.num {
   text-align: right;
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Weekly Plan Grid */
@@ -1755,8 +1842,21 @@ details.inspector pre {
     padding: 15px;
   }
 
-  .brand-sub {
+  .brand-sub,
+  .util-label {
     display: none;
+  }
+
+  .brand-title {
+    font-size: 1rem;
+  }
+
+  .macro-grid {
+    gap: 12px;
+  }
+
+  .macro-val {
+    font-size: 0.9rem;
   }
 
   .calorie-hero-number {
@@ -1768,21 +1868,6 @@ details.inspector pre {
     height: 90px;
   }
 
-  .hero-stats-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .macro-grid {
-    gap: 8px;
-  }
-
-  .macro-card {
-    padding: 11px 10px;
-  }
-
-  .macro-val {
-    font-size: 1.05rem;
-  }
 
   .kpi-grid-3,
   .kpi-grid-4,
@@ -1803,8 +1888,8 @@ details.inspector pre {
   }
 
   #chat {
-    height: 64vh;
-    min-height: 400px;
+    height: 60vh;
+    min-height: 380px;
   }
 
   #nearby-map {
@@ -1820,5 +1905,120 @@ details.inspector pre {
 
   .site-footer {
     padding: 14px 80px 86px 14px;
+  }
+}
+
+/* Home spending line: wrap cleanly on narrow screens */
+.spending-head {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+#home-spend-budget,
+#home-spend-pace {
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   Phone bottom tab bar + "More" sheet (shown at <= 600px only)
+   ========================================================================== */
+.bottom-nav {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .nav-wrap,
+  .mobile-chat-jump,
+  .title-long {
+    display: none !important;
+  }
+
+  .bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid var(--border);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  }
+
+  .bnav-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 6px 0 4px;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--ink-3);
+    cursor: pointer;
+    border-radius: 10px;
+  }
+
+  .bnav-btn .ic {
+    width: 22px;
+    height: 22px;
+  }
+
+  .bnav-btn.active {
+    color: var(--ink);
+  }
+
+  .bnav-btn.active .ic {
+    stroke-width: 2.2;
+  }
+
+  /* keep the + button and page end clear of the bar */
+  .fab {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+
+  .app-main {
+    padding-bottom: 90px;
+  }
+
+  .site-footer {
+    padding-bottom: 96px;
+  }
+
+  #chat-card {
+    scroll-margin-top: 70px;
+  }
+
+  /* More menu slides up from the bottom like a phone sheet */
+  .sheet-backdrop {
+    place-items: end stretch;
+    padding: 0;
+  }
+
+  .sheet-card {
+    max-width: none;
+    border-radius: 16px 16px 0 0;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Phone: summary boxes two per row instead of one */
+@media (max-width: 600px) {
+  .kpi-grid-3,
+  .kpi-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .kpi-card {
+    padding: 12px;
+  }
+
+  .kpi-val {
+    font-size: 1.15rem;
   }
 }

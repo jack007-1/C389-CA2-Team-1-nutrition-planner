@@ -354,7 +354,7 @@
         networkError: true,
         data: {
           status: "error",
-          reason: `Could not reach ${url}. Verify the n8n workflow is active/published and allowedOrigins matches ${origin} (never *).`
+          reason: `Can't connect right now. Check the n8n workflow is active and allows ${origin}. (${url})`
         }
       };
     }
@@ -445,6 +445,8 @@
     document.querySelectorAll(".tab-panel").forEach((panel) => {
       panel.classList.toggle("active", panel.id === `panel-${tabName}`);
     });
+    const bnavKey = ["today", "records", "budgets"].includes(tabName) ? tabName : "more";
+    setBottomNavActive(bnavKey);
 
     if (tabName === "map") {
       initOrResizeMap();
@@ -474,18 +476,71 @@
   });
   document.getElementById("header-profile-btn").addEventListener("click", () => switchTab("profile"));
 
+  // Phone bottom tab bar
+  function setBottomNavActive(key) {
+    document.querySelectorAll(".bnav-btn").forEach((b) => {
+      const on = b.dataset.bnav === key;
+      b.classList.toggle("active", on);
+      if (on) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
+    });
+  }
+
+  document.querySelectorAll(".bnav-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const key = btn.dataset.bnav;
+      if (key === "more") {
+        document.getElementById("more-modal").classList.remove("hidden");
+        return;
+      }
+      if (key === "chat") {
+        switchTab("today");
+        setBottomNavActive("chat");
+        document.getElementById("chat-card").scrollIntoView({ block: "start" });
+        return;
+      }
+      switchTab(key);
+      window.scrollTo(0, 0);
+    });
+  });
+
+  document.querySelectorAll("[data-more-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.getElementById("more-modal").classList.add("hidden");
+      switchTab(btn.dataset.moreTab);
+      window.scrollTo(0, 0);
+    });
+  });
+
+  // Tap the dark area around the More sheet to close it
+  document.getElementById("more-modal").addEventListener("click", (e) => {
+    if (e.target.id === "more-modal") e.currentTarget.classList.add("hidden");
+  });
+
   document.querySelectorAll(".example-chip").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const text = btn.dataset.copyPrompt || "";
       const hint = btn.querySelector(".copy-hint");
+      const showHint = (msg) => {
+        if (!hint) return;
+        hint.textContent = msg;
+        btn.classList.add("copied");
+        setTimeout(() => { hint.textContent = ""; btn.classList.remove("copied"); }, 1400);
+      };
+      // Put the prompt straight into the n8n chat box if it is on the page
+      const box = document.querySelector("#chat textarea");
+      if (box) {
+        box.value = text;
+        box.dispatchEvent(new Event("input", { bubbles: true }));
+        box.focus();
+        showHint("Added");
+        return;
+      }
       try {
         await navigator.clipboard.writeText(text);
-        if (hint) {
-          hint.textContent = "COPIED";
-          setTimeout(() => { hint.textContent = "COPY"; }, 1400);
-        }
+        showHint("Copied");
       } catch (_) {
-        if (hint) hint.textContent = "PASTE";
+        showHint("Copy failed");
       }
     });
   });
@@ -567,6 +622,33 @@
     if (color) circleEl.setAttribute("stroke", color);
   }
 
+  // Friendly labels for the meals tab codes (data values stay the same)
+  const SOURCE_LABELS = { chat: "Chat", meal_photo: "Photo", receipt: "Receipt", web: "Manual" };
+  function sourceLabel(src) {
+    return SOURCE_LABELS[src || "web"] || String(src || "");
+  }
+  function mealTypeLabel(t) {
+    const v = String(t || "");
+    return v ? v.charAt(0).toUpperCase() + v.slice(1) : "";
+  }
+
+  // Compact row for the home page: icon, name, meal type + time, kcal, price
+  function renderMealRowSimpleHtml(m) {
+    const hasPrice = m.price_sgd !== "" && m.price_sgd !== null && m.price_sgd !== undefined;
+    return `
+      <div class="meal-simple">
+        <div class="meal-simple-icon" title="${esc(sourceLabel(m.source))}">${bandIconSvg(m.meal_type)}</div>
+        <div class="meal-simple-body">
+          <div class="meal-simple-name">${esc(m.item_name)}</div>
+          <div class="meal-simple-sub">${esc(mealTypeLabel(m.meal_type))} &middot; ${esc(m.logged_time || "--:--")} &middot; ${esc(sourceLabel(m.source))}</div>
+        </div>
+        <div class="meal-simple-nums tabular">
+          <div class="meal-kcal">${fmtNum(m.calories)} kcal</div>
+          <div class="meal-simple-price">${hasPrice ? fmtMoney(m.price_sgd) : "&mdash;"}</div>
+        </div>
+      </div>`;
+  }
+
   function renderMealRowHtml(m, withActions) {
     const priceText =
       m.price_sgd !== "" && m.price_sgd !== null && m.price_sgd !== undefined
@@ -602,9 +684,8 @@
           <div class="meal-meta">
             <span>${esc(m.portion)}</span>
             <span>&middot;</span>
-            <span class="tag mono-tag">${esc(m.meal_type)}</span>
-            <span class="tag mono-tag">${esc(m.source || "web")}</span>
-            ${withActions ? `<span class="mono" style="color:var(--ink-3);">${esc(m.meal_id)}</span>` : ""}
+            <span class="tag">${esc(mealTypeLabel(m.meal_type))}</span>
+            <span class="tag" title="ID: ${esc(m.meal_id)}">${esc(sourceLabel(m.source))}</span>
           </div>
         </div>
         ${actions}
@@ -645,7 +726,7 @@
     document.getElementById("home-cal-eaten").textContent = `${fmtNum(eatenKcal)} kcal`;
     document.getElementById("home-cal-goal").textContent = `Goal ${fmtNum(goalKcal)} kcal`;
     document.getElementById("home-meal-count").textContent = String(mealCount);
-    const sources = [...new Set(dayMeals.map((m) => m.source))].join(", ") || "none";
+    const sources = [...new Set(dayMeals.map((m) => sourceLabel(m.source)))].join(", ") || "None yet";
     document.getElementById("home-meal-sources").textContent = sources;
     document.getElementById("home-day-spend").textContent = fmtMoney(daySpend);
 
@@ -660,19 +741,19 @@
     const sourcePill = document.getElementById("home-cal-source-pill");
     if (useLive) {
       statusMsg.textContent = state.liveProfile.progress.message;
-      sourcePill.textContent = "LIVE · W11";
-      sourcePill.className = "tag live mono-tag";
+      sourcePill.textContent = "Live";
+      sourcePill.className = "tag live";
     } else if (state.liveProfile && state.selectedDate === state.today) {
       statusMsg.textContent = state.liveProfile.progress?.message || "Profile live (meals tab unavailable).";
-      sourcePill.textContent = "W11 PARTIAL";
-      sourcePill.className = "tag warn mono-tag";
+      sourcePill.textContent = "Partly live";
+      sourcePill.className = "tag warn";
     } else {
       statusMsg.textContent =
         state.selectedDate === state.today
-          ? "Sample metrics active — turn on Workflow 11 (ca2-profile) for live sheet totals."
+          ? "Showing sample data until your profile is connected."
           : `Showing ${dayMeals.length} meal(s) recorded on ${state.selectedDate}.`;
-      sourcePill.textContent = "SAMPLE";
-      sourcePill.className = "tag mono-tag";
+      sourcePill.textContent = "Sample data";
+      sourcePill.className = "tag";
     }
 
     // Macros (25% P, 45% C, 30% F)
@@ -684,17 +765,17 @@
     const pctF = targetF ? Math.round((fat / targetF) * 100) : 0;
 
     document.getElementById("macro-protein-left").textContent = protein <= targetP ? `${targetP - protein}g left` : `+${protein - targetP}g over`;
-    document.getElementById("macro-protein-sub").textContent = `${protein}g / ${targetP}g target`;
+    document.getElementById("macro-protein-sub").textContent = `${protein} / ${targetP}g`;
     document.getElementById("pct-protein").textContent = `${pctP}%`;
     document.getElementById("bar-protein").style.width = `${Math.min(100, pctP)}%`;
 
     document.getElementById("macro-carbs-left").textContent = carbs <= targetC ? `${targetC - carbs}g left` : `+${carbs - targetC}g over`;
-    document.getElementById("macro-carbs-sub").textContent = `${carbs}g / ${targetC}g target`;
+    document.getElementById("macro-carbs-sub").textContent = `${carbs} / ${targetC}g`;
     document.getElementById("pct-carbs").textContent = `${pctC}%`;
     document.getElementById("bar-carbs").style.width = `${Math.min(100, pctC)}%`;
 
     document.getElementById("macro-fat-left").textContent = fat <= targetF ? `${targetF - fat}g left` : `+${fat - targetF}g over`;
-    document.getElementById("macro-fat-sub").textContent = `${fat}g / ${targetF}g target`;
+    document.getElementById("macro-fat-sub").textContent = `${fat} / ${targetF}g`;
     document.getElementById("pct-fat").textContent = `${pctF}%`;
     document.getElementById("bar-fat").style.width = `${Math.min(100, pctF)}%`;
 
@@ -707,44 +788,36 @@
     const safePerDay = Math.max(0, budgetLeft / daysLeftInMonth);
 
     document.getElementById("home-spend-total").textContent = fmtMoney(totalSpent);
-    document.getElementById("home-spend-budget").textContent = `of ${fmtMoney(totalBudget)} (${spendPct}%)`;
+    document.getElementById("home-spend-budget").textContent = `of ${fmtMoney(totalBudget)}`;
     document.getElementById("home-spend-pace").textContent =
       budgetLeft >= 0
-        ? `${fmtMoney(budgetLeft)} left · ${fmtMoney(safePerDay)}/day safe to spend (${daysLeftInMonth} days left)`
-        : `${fmtMoney(Math.abs(budgetLeft))} over total monthly budget`;
+        ? `${fmtMoney(budgetLeft)} left · about ${fmtMoney(safePerDay)}/day`
+        : `${fmtMoney(Math.abs(budgetLeft))} over budget`;
 
     const spendBar = document.getElementById("home-spend-bar");
     spendBar.style.width = `${Math.min(100, spendPct)}%`;
     spendBar.className = "progress-fill " + (spendPct >= 100 ? "danger" : spendPct >= 80 ? "warn" : "ok");
 
-    // Top 3 categories sorted by % used descending so problem categories surface immediately
-    const topCats = [...state.preview.budgets]
-      .sort((a, b) => b.spent / (b.limit || 1) - a.spent / (a.limit || 1))
-      .slice(0, 3);
-    document.getElementById("home-top-categories").innerHTML = topCats
-      .map((c) => {
-        const cp = c.limit > 0 ? Math.round((c.spent / c.limit) * 100) : 0;
-        const cls = cp >= 100 ? "danger" : cp >= 80 ? "warn" : "ok";
-        return `
-          <div class="mini-cat-row tabular">
-            <span class="mini-cat-name">${esc(c.category)}</span>
-            <div class="progress-track" style="height: 6px;">
-              <div class="progress-fill ${cls}" style="width:${Math.min(100, cp)}%;"></div>
-            </div>
-            <span class="mono" style="color:${cp >= 100 ? "var(--danger)" : "var(--ink-2)"};">${fmtMoney(c.spent)} / ${fmtMoney(c.limit)}</span>
-          </div>`;
-      })
-      .join("");
+    // One short note for categories at/over their limit (full list is on the Budgets tab)
+    const overCatsHome = state.preview.budgets.filter((c) => c.limit > 0 && c.spent >= c.limit);
+    const nearCatsHome = state.preview.budgets.filter((c) => c.limit > 0 && c.spent < c.limit && c.spent / c.limit >= 0.8);
+    let catNote = "";
+    if (overCatsHome.length) {
+      catNote = `<p class="spend-note danger">Over budget: ${esc(overCatsHome.map((c) => c.category).join(", "))}</p>`;
+    } else if (nearCatsHome.length) {
+      catNote = `<p class="spend-note warn">Almost at limit: ${esc(nearCatsHome.map((c) => c.category).join(", "))}</p>`;
+    }
+    document.getElementById("home-top-categories").innerHTML = catNote;
 
     // Logged Meals list on Home
     const recentList = document.getElementById("home-recent-list");
     document.getElementById("home-recent-sub").textContent =
-      `${dayMeals.length} meal(s) · ${fmtNum(previewKcal)} kcal · ${fmtMoney(daySpend)}`;
+      `${dayMeals.length} ${dayMeals.length === 1 ? "meal" : "meals"} · ${fmtNum(previewKcal)} kcal · ${fmtMoney(daySpend)}`;
 
     if (dayMeals.length === 0) {
-      recentList.innerHTML = `<p class="card-subtitle">No meals logged for ${esc(state.selectedDate)}. Use <strong>+ Add Meal</strong> or send a photo in Chat.</p>`;
+      recentList.innerHTML = `<p class="empty-note">No meals yet for this day. Tap <strong>+ Add Meal</strong> or send a photo in the chat.</p>`;
     } else {
-      recentList.innerHTML = dayMeals.map((m) => renderMealRowHtml(m, false)).join("");
+      recentList.innerHTML = dayMeals.map((m) => renderMealRowSimpleHtml(m)).join("");
     }
   }
 
@@ -770,22 +843,22 @@
 
     document.getElementById("records-kpis").innerHTML = `
       <div class="kpi-card">
-        <div class="kpi-label">Day Calories</div>
+        <div class="kpi-label">Calories</div>
         <div class="kpi-val">${fmtNum(totalKcal)} kcal</div>
         <div class="kpi-sub">${goal - totalKcal >= 0 ? `${fmtNum(goal - totalKcal)} kcal under goal` : `${fmtNum(totalKcal - goal)} kcal over goal`}</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Macros (P / C / F)</div>
+        <div class="kpi-label">Protein / carbs / fat</div>
         <div class="kpi-val" style="font-size:1.08rem;">${totalP}g / ${totalC}g / ${totalF}g</div>
         <div class="kpi-sub">Protein &middot; Carbs &middot; Fat</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Sodium Intake</div>
+        <div class="kpi-label">Sodium</div>
         <div class="kpi-val" style="color:${totalNa >= HPB_SODIUM_LIMIT_MG ? "var(--danger)" : totalNa >= 1600 ? "var(--warn)" : "var(--ink)"};">${fmtNum(totalNa)} mg</div>
         <div class="kpi-sub">${Math.round((totalNa / HPB_SODIUM_LIMIT_MG) * 100)}% of 2,000 mg HPB guide</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Day Food Spend</div>
+        <div class="kpi-label">Food spend</div>
         <div class="kpi-val">${fmtMoney(totalSgd)}</div>
         <div class="kpi-sub">${dayMealsAll.filter((m) => m.price_sgd !== "" && m.price_sgd !== null).length} of ${dayMealsAll.length} priced</div>
       </div>`;
@@ -991,7 +1064,7 @@
     openConfirmModal({
       title: "Confirm Delete Meal",
       message: `Delete "${meal.item_name}" from ${meal.date}?`,
-      entryHtml: `<strong>${esc(meal.item_name)}</strong> &middot; ${esc(meal.portion)} &middot; ${fmtNum(meal.calories)} kcal &middot; <code>${esc(meal.meal_id)}</code>`,
+      entryHtml: `<strong>${esc(meal.item_name)}</strong> &middot; ${esc(meal.portion)} &middot; ${fmtNum(meal.calories)} kcal &middot; ${esc(mealTypeLabel(meal.meal_type))}, ${esc(meal.date)}`,
       confirmLabel: "Confirm Delete",
       danger: true,
       onConfirm: async () => {
@@ -1077,24 +1150,24 @@
     const avgKcal = Math.round(weeklyKcal / Math.max(1, state.preview.plan.length));
     document.getElementById("plan-kpis").innerHTML = `
       <div class="kpi-card">
-        <div class="kpi-label">Planned Daily Avg</div>
+        <div class="kpi-label">Average per day</div>
         <div class="kpi-val">${fmtNum(avgKcal)} kcal</div>
         <div class="kpi-sub">Target: ${fmtNum(goalKcal)} kcal/day</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Weekly Food Cost</div>
+        <div class="kpi-label">Food cost this week</div>
         <div class="kpi-val">${fmtMoney(weeklyCost)}</div>
         <div class="kpi-sub">Budget: ${fmtMoney(DAILY_FOOD_BUDGET_SGD * 7)} / wk</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Days Within Limits</div>
+        <div class="kpi-label">Days within limits</div>
         <div class="kpi-val">${7 - daysOver} / 7</div>
         <div class="kpi-sub">Both calories &amp; budget</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Flagged Days</div>
+        <div class="kpi-label">Days to check</div>
         <div class="kpi-val" style="color:${daysOver > 0 ? "var(--danger)" : "var(--ok)"};">${daysOver}</div>
-        <div class="kpi-sub">Computed in code</div>
+        <div class="kpi-sub">over calories or budget</div>
       </div>`;
 
     document.getElementById("plan-week-grid").innerHTML = cardsHtml;
@@ -1168,17 +1241,17 @@
 
     document.getElementById("budgets-kpis").innerHTML = `
       <div class="kpi-card">
-        <div class="kpi-label">Month Spent</div>
+        <div class="kpi-label">Spent this month</div>
         <div class="kpi-val">${fmtMoney(totalSpent)}</div>
         <div class="kpi-sub">${Math.round((totalSpent / (totalLimit || 1)) * 100)}% of total limit</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Remaining Budget</div>
+        <div class="kpi-label">Left to spend</div>
         <div class="kpi-val" style="color:${totalLeft < 0 ? "var(--danger)" : "var(--ok)"};">${fmtMoney(totalLeft)}</div>
         <div class="kpi-sub">Total limit ${fmtMoney(totalLimit)}</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Safe-to-Spend Pace</div>
+        <div class="kpi-label">Daily pace</div>
         <div class="kpi-val">${fmtMoney(Math.max(0, totalLeft / daysLeft))}/day</div>
         <div class="kpi-sub">${daysLeft} day(s) remaining in month</div>
       </div>`;
@@ -1193,7 +1266,7 @@
         const delta = b.spent - b.lastMonth;
         const deltaPct = b.lastMonth > 0 ? Math.round((delta / b.lastMonth) * 100) : 0;
         const statusCls = pct >= 100 ? "danger" : pct >= 80 ? "warn" : "live";
-        const statusTxt = pct >= 100 ? "OVER 100%" : pct >= 80 ? "WATCH 80%+" : "ON TRACK";
+        const statusTxt = pct >= 100 ? "Over limit" : pct >= 80 ? "Near limit" : "On track";
         return `
           <tr>
             <td>
@@ -1313,24 +1386,24 @@
 
     document.getElementById("receipts-kpis").innerHTML = `
       <div class="kpi-card">
-        <div class="kpi-label">Scanned Receipts</div>
+        <div class="kpi-label">Receipts</div>
         <div class="kpi-val">${totalReceipts}</div>
-        <div class="kpi-sub">Saved in <code>receipts</code> tab</div>
+        <div class="kpi-sub">read from photos</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Verified Receipt Spend</div>
+        <div class="kpi-label">Spent on receipts</div>
         <div class="kpi-val">${fmtMoney(totalSpend)}</div>
-        <div class="kpi-sub">Forwarded to 02 Logger</div>
+        <div class="kpi-sub" title="Sent to 02 Finance Logger">added to your spending</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Items Extracted</div>
+        <div class="kpi-label">Items found</div>
         <div class="kpi-val">${totalItems}</div>
-        <div class="kpi-sub">Forwarded to 08 Meals Diary</div>
+        <div class="kpi-sub" title="Sent to 08 Meals Diary">added to your meals diary</div>
       </div>`;
 
     const list = document.getElementById("receipts-list");
     if (totalReceipts === 0) {
-      list.innerHTML = `<div class="card"><p class="card-subtitle">No scanned receipts yet. Upload a receipt or menu photo in the Chat tab.</p></div>`;
+      list.innerHTML = `<p class="empty-note">No receipts yet. Send a receipt or menu photo in the chat.</p>`;
       return;
     }
 
@@ -1341,9 +1414,9 @@
           <div class="card-header" style="margin-bottom: 6px;">
             <div>
               <h3 class="card-title">${esc(r.merchant)}</h3>
-              <p class="card-subtitle mono">${esc(r.date)} ${esc(r.time || "")} &middot; ${esc(r.receipt_id)}</p>
+              <p class="card-subtitle" title="${esc(r.receipt_id)}">${esc(r.date)} ${esc(r.time || "")}</p>
             </div>
-            <span class="tag live mono-tag">SYNCED 02 + 08</span>
+            <span class="tag live" title="Saved to spending (02) and meals diary (08)">Saved</span>
           </div>
 
           <div class="receipt-lines">
@@ -1359,12 +1432,12 @@
           </div>
 
           <div class="receipt-total-row tabular">
-            <span>TOTAL PAID</span>
+            <span>Total paid</span>
             <span class="mono">${fmtMoney(r.total_sgd)}</span>
           </div>
 
           <div class="btn-row" style="justify-content: space-between;">
-            <span class="field-hint mono">${esc(r.drive_ref || "Private Drive folder")}</span>
+            <span class="field-hint" title="${esc(r.drive_ref || "")}">Photo kept in private Drive folder</span>
             <button type="button" class="btn btn-danger-outline btn-sm" data-del-receipt="${esc(r.receipt_id)}">Remove</button>
           </div>
         </div>`
@@ -1379,7 +1452,7 @@
         openConfirmModal({
           title: "Confirm Remove Receipt",
           message: `Remove receipt "${r.merchant}" (${fmtMoney(r.total_sgd)})?`,
-          entryHtml: `<strong>${esc(r.merchant)}</strong> &middot; ${esc(r.date)} &middot; <code>${esc(r.receipt_id)}</code>`,
+          entryHtml: `<strong>${esc(r.merchant)}</strong> &middot; ${esc(r.date)} &middot; ${esc(r.date)}`,
           confirmLabel: "Confirm Remove",
           danger: true,
           onConfirm: () => {
@@ -1429,28 +1502,30 @@
 
     kpiEl.innerHTML = `
       <div class="kpi-card">
-        <div class="kpi-label">Total Spent (${esc(r.month)})</div>
+        <div class="kpi-label">Spent in ${esc(r.month)}</div>
         <div class="kpi-val">${fmtMoney(totalNow)}</div>
         <div class="kpi-sub">Last month: ${fmtMoney(totalPrev)}</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Month vs Month</div>
+        <div class="kpi-label">vs last month</div>
         <div class="kpi-val" style="color:${diffDollar > 0 ? "var(--danger)" : "var(--ok)"};">${diffDollar >= 0 ? "+" : ""}${pctDiff}%</div>
         <div class="kpi-sub">${diffDollar >= 0 ? "+" : "-"}${fmtMoney(Math.abs(diffDollar))} delta</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Biggest Increase</div>
+        <div class="kpi-label">Biggest increase</div>
         <div class="kpi-val" style="font-size:1.1rem;">${biggestRise ? esc(biggestRise.category) : "—"}</div>
         <div class="kpi-sub">${biggestRise ? `+${fmtMoney(biggestRise.spent - biggestRise.lastMonth)} vs last mo` : ""}</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Over Budget</div>
+        <div class="kpi-label">Over budget</div>
         <div class="kpi-val" style="font-size:1.1rem; color:${overCats.length ? "var(--danger)" : "var(--ok)"};">${overCats.length ? esc(overCats.join(", ")) : "None"}</div>
         <div class="kpi-sub">Computed from 03 Analyst</div>
       </div>`;
 
     document.getElementById("report-month-title").textContent = `Executive Summary — ${r.month}`;
-    document.getElementById("report-created-meta").textContent = `report_id: ${r.report_id}`;
+    const metaEl = document.getElementById("report-created-meta");
+    metaEl.textContent = "Saved report";
+    metaEl.title = `report_id: ${r.report_id}`;
     document.getElementById("report-ai-summary").textContent = r.summary;
 
     tableEl.innerHTML = `
@@ -1601,8 +1676,8 @@
       state.liveProfile = null;
       state.liveProfileFound = false;
       state.liveProfileOnline = false;
-      connPill.textContent = "OFFLINE / CORS";
-      connPill.className = "tag danger mono-tag";
+      connPill.textContent = "Offline";
+      connPill.className = "tag danger";
       liveDot.className = "status-dot warn";
       showBanner("profile-banner", "error", data.reason || "Could not reach Profile workflow.");
       viewBox.innerHTML = `
@@ -1615,8 +1690,8 @@
     }
 
     state.liveProfileOnline = true;
-    connPill.textContent = "LIVE · W11";
-    connPill.className = "tag live mono-tag";
+    connPill.textContent = "Live";
+    connPill.className = "tag live";
     liveDot.className = "status-dot live";
 
     if (data.status === "rejected") {
@@ -1914,7 +1989,7 @@
     searchBtn.disabled = true;
     searchBtn.textContent = "Searching...";
     showBanner("map-banner", "", "");
-    listEl.innerHTML = `<p class="card-subtitle">Querying OpenStreetMap via Workflow 12&hellip;</p>`;
+    listEl.innerHTML = `<p class="card-subtitle">Searching nearby places&hellip;</p>`;
 
     const res = await postWebhook(url, payload);
     searchBtn.disabled = false;
@@ -1922,15 +1997,15 @@
 
     const data = res.data || {};
     if (res.networkError || data.status === "error") {
-      connPill.textContent = "OFFLINE / CORS";
-      connPill.className = "tag danger mono-tag";
+      connPill.textContent = "Offline";
+      connPill.className = "tag danger";
       showBanner("map-banner", "error", data.reason || "Could not reach Nearby Food workflow.");
       listEl.innerHTML = "";
       return;
     }
 
-    connPill.textContent = "LIVE · W12";
-    connPill.className = "tag live mono-tag";
+    connPill.textContent = "Live";
+    connPill.className = "tag live";
 
     if (data.status === "rejected") {
       showBanner("map-banner", "warn", data.reason);
@@ -1950,7 +2025,7 @@
     const meta = document.getElementById("map-results-meta");
     if (data.status === "no_results" || state.mapResults.length === 0) {
       meta.textContent = data.message || "No places matched.";
-      listEl.innerHTML = `<p class="card-subtitle">${esc(data.message || "No named food places found.")}</p>`;
+      listEl.innerHTML = `<p class="empty-note">${esc(data.message || "No food places found here. Try a bigger radius.")}</p>`;
       return;
     }
 
@@ -2026,7 +2101,7 @@
     const res = await postWebhook(url, { action: "list", profile_id: state.settings.profileId });
     const data = res.data || {};
     if (res.networkError || data.status === "error") {
-      listEl.innerHTML = `<p class="card-subtitle">Saved places load automatically once Workflow 12 is active.</p>`;
+      listEl.innerHTML = `<p class="empty-note">Your saved places will show here once the map search is connected.</p>`;
       return;
     }
 
@@ -2035,7 +2110,7 @@
     renderMapPins();
 
     if (state.mapSaved.length === 0) {
-      listEl.innerHTML = `<p class="card-subtitle">No saved places yet. Search nearby and click Save.</p>`;
+      listEl.innerHTML = `<p class="empty-note">No saved places yet. Search nearby and tap Save.</p>`;
       return;
     }
 
@@ -2216,11 +2291,13 @@
       const el = document.getElementById(elId);
       if (!el) continue;
       if (state.settings.webhooks[key]) {
-        el.textContent = `LIVE · ${roleCode}`;
-        el.className = "tag live mono-tag";
+        el.textContent = "Live";
+        el.title = `Connected (${roleCode})`;
+        el.className = "tag live";
       } else {
-        el.textContent = `SAMPLE · ${roleCode}`;
-        el.className = "tag mono-tag";
+        el.textContent = "Sample data";
+        el.title = `Not connected yet (${roleCode}) - showing example data`;
+        el.className = "tag";
       }
     }
   }

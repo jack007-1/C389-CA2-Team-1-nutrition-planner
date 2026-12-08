@@ -22,8 +22,8 @@
           </svg>
         </div>
         <div class="brand-text">
-          <h1 class="brand-title">Meal &amp; Spending Assistant</h1>
-          <p class="brand-sub">C389-005 Team 2 &middot; S1 Meal &amp; Nutrition Logger</p>
+          <h1 class="brand-title">Meal &amp; Spending<span class="title-long"> Assistant</span></h1>
+          <p class="brand-sub">Track meals, calories &amp; food spending</p>
         </div>
       </div>
 
@@ -40,7 +40,7 @@
             <circle cx="12" cy="12" r="3" />
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
           </svg>
-          <span>Webhooks</span>
+          <span class="util-label">Webhooks</span>
         </button>
       </div>
     </div>
@@ -51,25 +51,25 @@
           Today &amp; Chat
         </button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="records">
-          Records <span class="tab-code">08</span>
+          Records
         </button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="plan">
-          Plan <span class="tab-code">13</span>
+          Plan
         </button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="budgets">
-          Budgets <span class="tab-code">04</span>
+          Budgets
         </button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="receipts">
-          Receipts <span class="tab-code">B</span>
+          Receipts
         </button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="reports">
-          Reports <span class="tab-code">14</span>
+          Reports
         </button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="profile">
-          Profile <span class="tab-code">11</span>
+          Profile
         </button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="map">
-          Map <span class="tab-code">12</span>
+          Map
         </button>
       </div>
     </nav>
@@ -96,14 +96,14 @@
 
           <div class="day-strip" id="home-day-strip" aria-label="Last 7 days"></div>
 
-          <!-- Daily Calories Hero Card with 4-Stat Footer -->
+          <!-- Today card: calories left + ring, macros, small day stats -->
           <div class="card">
             <div class="card-header">
               <div>
-                <h2 class="card-title">Daily Energy Balance</h2>
-                <p class="card-subtitle" id="home-cal-status-msg">Checking Profile &amp; Goals (Workflow 11)&hellip;</p>
+                <h2 class="card-title">Today&rsquo;s Calories</h2>
+                <p class="card-subtitle" id="home-cal-status-msg">Loading your goal&hellip;</p>
               </div>
-              <span class="tag mono-tag" id="home-cal-source-pill">LOADING</span>
+              <span class="tag" id="home-cal-source-pill">Loading</span>
             </div>
 
             <div class="calorie-hero">
@@ -113,6 +113,9 @@
                   <span class="calorie-hero-unit">kcal</span>
                 </div>
                 <div class="calorie-hero-label" id="home-cal-left-label">Remaining for today</div>
+                <div class="calorie-hero-sub tabular">
+                  <span id="home-cal-eaten">0 kcal</span> eaten &middot; <span id="home-cal-goal">Goal 2,000</span>
+                </div>
               </div>
 
               <div class="ring-wrap" aria-hidden="true">
@@ -128,102 +131,88 @@
               </div>
             </div>
 
+            <!-- Macros inside the calorie card -->
+            <div class="macro-grid" aria-label="Daily macronutrients">
+              <div class="macro-card">
+                <div class="macro-top">
+                  <span class="macro-name"><span class="macro-dot" style="background: var(--protein);"></span>Protein</span>
+                  <span class="macro-pct" id="pct-protein">0%</span>
+                </div>
+                <div class="macro-bar"><div class="macro-bar-fill" id="bar-protein" style="width:0%; background: var(--protein);"></div></div>
+                <div class="macro-val tabular" id="macro-protein-left">0g left</div>
+                <div class="macro-foot tabular" id="macro-protein-sub">0g / 125g target</div>
+              </div>
+
+              <div class="macro-card">
+                <div class="macro-top">
+                  <span class="macro-name"><span class="macro-dot" style="background: var(--carbs);"></span>Carbs</span>
+                  <span class="macro-pct" id="pct-carbs">0%</span>
+                </div>
+                <div class="macro-bar"><div class="macro-bar-fill" id="bar-carbs" style="width:0%; background: var(--carbs);"></div></div>
+                <div class="macro-val tabular" id="macro-carbs-left">0g left</div>
+                <div class="macro-foot tabular" id="macro-carbs-sub">0g / 225g target</div>
+              </div>
+
+              <div class="macro-card">
+                <div class="macro-top">
+                  <span class="macro-name"><span class="macro-dot" style="background: var(--fat);"></span>Fat</span>
+                  <span class="macro-pct" id="pct-fat">0%</span>
+                </div>
+                <div class="macro-bar"><div class="macro-bar-fill" id="bar-fat" style="width:0%; background: var(--fat);"></div></div>
+                <div class="macro-val tabular" id="macro-fat-left">0g left</div>
+                <div class="macro-foot tabular" id="macro-fat-sub">0g / 67g target</div>
+              </div>
+            </div>
+
             <div class="hero-stats-strip tabular">
               <div class="stat-cell">
-                <div class="stat-cell-label">Consumed</div>
-                <div class="stat-cell-val" id="home-cal-eaten">0 kcal</div>
-                <div class="stat-cell-sub" id="home-cal-goal">Goal 2,000</div>
-              </div>
-              <div class="stat-cell">
-                <div class="stat-cell-label">Meals Logged</div>
+                <div class="stat-cell-label">Meals</div>
                 <div class="stat-cell-val" id="home-meal-count">0</div>
-                <div class="stat-cell-sub" id="home-meal-sources">all bands</div>
+                <div class="stat-cell-sub" id="home-meal-sources">None yet</div>
               </div>
               <div class="stat-cell">
-                <div class="stat-cell-label">Food Spend</div>
+                <div class="stat-cell-label">Food spend</div>
                 <div class="stat-cell-val" id="home-day-spend">$0.00</div>
-                <div class="stat-cell-sub">selected day</div>
+                <div class="stat-cell-sub">this day</div>
               </div>
               <div class="stat-cell">
-                <div class="stat-cell-label">Sodium Watch</div>
+                <div class="stat-cell-label">Sodium</div>
                 <div class="stat-cell-val" id="home-day-sodium">0 mg</div>
-                <div class="stat-cell-sub">HPB limit 2,000 mg</div>
+                <div class="stat-cell-sub">limit 2,000 mg</div>
               </div>
             </div>
           </div>
 
-          <!-- Three Detailed Macro Cards -->
-          <div class="macro-grid" aria-label="Daily macronutrients">
-            <div class="macro-card">
-              <div class="macro-top">
-                <span class="macro-name">Protein</span>
-                <span class="macro-dot" style="background: var(--protein);"></span>
-              </div>
-              <div class="macro-main tabular">
-                <span class="macro-val" id="macro-protein-left">0g left</span>
-                <span class="macro-pct" id="pct-protein">0%</span>
-              </div>
-              <div class="macro-bar"><div class="macro-bar-fill" id="bar-protein" style="width:0%; background: var(--protein);"></div></div>
-              <div class="macro-foot tabular" id="macro-protein-sub">0g / 125g target</div>
-            </div>
-
-            <div class="macro-card">
-              <div class="macro-top">
-                <span class="macro-name">Carbs</span>
-                <span class="macro-dot" style="background: var(--carbs);"></span>
-              </div>
-              <div class="macro-main tabular">
-                <span class="macro-val" id="macro-carbs-left">0g left</span>
-                <span class="macro-pct" id="pct-carbs">0%</span>
-              </div>
-              <div class="macro-bar"><div class="macro-bar-fill" id="bar-carbs" style="width:0%; background: var(--carbs);"></div></div>
-              <div class="macro-foot tabular" id="macro-carbs-sub">0g / 225g target</div>
-            </div>
-
-            <div class="macro-card">
-              <div class="macro-top">
-                <span class="macro-name">Fat</span>
-                <span class="macro-dot" style="background: var(--fat);"></span>
-              </div>
-              <div class="macro-main tabular">
-                <span class="macro-val" id="macro-fat-left">0g left</span>
-                <span class="macro-pct" id="pct-fat">0%</span>
-              </div>
-              <div class="macro-bar"><div class="macro-bar-fill" id="bar-fat" style="width:0%; background: var(--fat);"></div></div>
-              <div class="macro-foot tabular" id="macro-fat-sub">0g / 67g target</div>
-            </div>
-          </div>
-
-          <!-- Monthly Spending Card with Top Category Breakdown (Seedly-style) -->
+          <!-- Monthly spending: one line + bar (details on the Budgets tab) -->
           <div class="card" style="margin-top: 12px;">
             <div class="card-header">
               <div>
-                <h2 class="card-title">Monthly Spending &amp; Budget</h2>
-                <p class="card-subtitle" id="home-spend-pace">Safe-to-spend pace computed in code</p>
+                <h2 class="card-title">This Month&rsquo;s Spending</h2>
               </div>
               <div class="btn-row">
-                <span class="tag mono-tag" id="home-spend-pill">SAMPLE &middot; R2</span>
+                <span class="tag" id="home-spend-pill">Sample data</span>
                 <button type="button" class="btn btn-sm" data-goto-tab="budgets">Budgets &rarr;</button>
               </div>
             </div>
 
             <div class="spending-head tabular">
-              <span class="spending-big" id="home-spend-total">$0.00</span>
-              <span class="card-subtitle" id="home-spend-budget">of $0.00 total budget</span>
+              <span><span class="spending-big" id="home-spend-total">$0.00</span>
+                <span class="card-subtitle" id="home-spend-budget">of $0.00</span></span>
+              <span class="card-subtitle" id="home-spend-pace">This month so far</span>
             </div>
             <div class="progress-track">
               <div class="progress-fill ok" id="home-spend-bar" style="width: 0%;"></div>
             </div>
 
-            <div class="mini-cat-list" id="home-top-categories"></div>
+            <div id="home-top-categories"></div>
           </div>
 
-          <!-- Recently Eaten Card (With Full Macro & Time Details) -->
+          <!-- Meals eaten on the selected day -->
           <div class="card" style="margin-top: 12px;">
             <div class="card-header">
               <div>
-                <h2 class="card-title">Logged Meals</h2>
-                <p class="card-subtitle" id="home-recent-sub">Nutrition breakdown &amp; SGD cost per item</p>
+                <h2 class="card-title">Meals</h2>
+                <p class="card-subtitle" id="home-recent-sub">What you ate on this day</p>
               </div>
               <div class="btn-row">
                 <button type="button" class="btn btn-sm" id="home-quick-log-btn">+ Add Meal</button>
@@ -238,38 +227,35 @@
         <aside class="card chat-panel-card" id="chat-card">
           <div class="card-header">
             <div>
-              <h2 class="card-title">Assistant Chat</h2>
-              <p class="card-subtitle">01 Main Hub &middot; 7 tools &middot; Food photos &amp; receipts routed via IF node</p>
+              <h2 class="card-title">Assistant</h2>
+              <p class="card-subtitle" title="01 Main Hub &middot; 7 tools &middot; photos routed via IF node">Log meals, send a photo, or ask about spending</p>
             </div>
-            <span class="tag live mono-tag">LIVE &middot; HUB</span>
+            <span class="tag live">Live</span>
           </div>
 
-          <p class="intro-copy">
-            Log meals, upload a food or receipt photo, check daily calories, or ask spending questions.
-            Plain food photos estimate nutrition only (no price guessed); receipt/menu photos log both items and spending.
-          </p>
-
-          <p class="examples-label">Sample prompts (click to copy)</p>
+          <p class="examples-label">Try one (tap to put it in the chat box)</p>
           <ul class="examples-list">
             <li>
-              <button type="button" class="example-chip" data-copy-prompt="Here is a photo of my lunch, please log it.">
-                <span>&ldquo;Here is a photo of my lunch, please log it.&rdquo;</span>
-                <span class="copy-hint">COPY</span>
-              </button>
-            </li>
-            <li>
               <button type="button" class="example-chip" data-copy-prompt="I had steamed chicken rice for lunch, $5.00">
-                <span>&ldquo;I had steamed chicken rice for lunch, $5.00&rdquo;</span>
-                <span class="copy-hint">COPY</span>
+                <span>Chicken rice for lunch, $5</span><span class="copy-hint"></span>
               </button>
             </li>
             <li>
               <button type="button" class="example-chip" data-copy-prompt="How much did I spend on food this month?">
-                <span>&ldquo;How much did I spend on food this month?&rdquo;</span>
-                <span class="copy-hint">COPY</span>
+                <span>Food spending this month?</span><span class="copy-hint"></span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="example-chip" data-copy-prompt="Here is a photo of my lunch, please log it.">
+                <span>Log my lunch photo</span><span class="copy-hint"></span>
               </button>
             </li>
           </ul>
+
+          <p class="chat-hint">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8h.01" /></svg>
+            <span>Food photo &rarr; nutrition only. Receipt or menu photo &rarr; items <em>and</em> prices.</span>
+          </p>
 
           <!-- Empty mount container required by @n8n/chat@1.41.4 -->
           <div id="chat"></div>
@@ -284,10 +270,10 @@
       <div class="section-bar">
         <div>
           <h2 class="section-heading">Meals Diary</h2>
-          <p class="card-subtitle">Workflow 08 &middot; <code>meals</code> tab schema (<code>meal_id, date, meal_type, item_name, portion, calories, price_sgd, source</code>)</p>
+          <p class="card-subtitle" title="Workflow 08 &middot; meals tab">Everything you ate, day by day</p>
         </div>
         <div class="btn-row">
-          <span class="tag mono-tag" id="records-source-pill">SAMPLE &middot; R1</span>
+          <span class="tag" id="records-source-pill">Sample data</span>
           <button type="button" class="btn btn-primary" id="open-log-meal-btn">+ Log Meal</button>
         </div>
       </div>
@@ -321,7 +307,7 @@
             <button type="button" class="seg-btn" data-src="chat">Chat</button>
             <button type="button" class="seg-btn" data-src="meal_photo">Photo</button>
             <button type="button" class="seg-btn" data-src="receipt">Receipt</button>
-            <button type="button" class="seg-btn" data-src="web">Web</button>
+            <button type="button" class="seg-btn" data-src="web">Manual</button>
           </div>
         </div>
 
@@ -336,10 +322,10 @@
       <div class="section-bar">
         <div>
           <h2 class="section-heading">Weekly Meal Planner</h2>
-          <p class="card-subtitle">Workflow 13 &middot; Automated code check against your calorie goal &amp; daily food budget ($16.00/day)</p>
+          <p class="card-subtitle" title="Workflow 13 &middot; checked in code">Plan the week against your calorie goal and $16.00/day food budget</p>
         </div>
         <div class="btn-row">
-          <span class="tag mono-tag" id="plan-source-pill">SAMPLE &middot; R1</span>
+          <span class="tag" id="plan-source-pill">Sample data</span>
           <button type="button" class="btn btn-primary" id="open-add-plan-btn">+ Add Planned Meal</button>
         </div>
       </div>
@@ -356,10 +342,10 @@
       <div class="section-bar">
         <div>
           <h2 class="section-heading">Monthly Budgets</h2>
-          <p class="card-subtitle">Workflows 03 Analyst (no AI) &amp; 04 Coach &middot; Category caps, 80%/100% alerts &amp; month-vs-month delta</p>
+          <p class="card-subtitle" title="Workflows 03 Analyst &amp; 04 Coach">Spending limits per category, with alerts at 80% and 100%</p>
         </div>
         <div class="btn-row">
-          <span class="tag mono-tag" id="budgets-source-pill">SAMPLE &middot; R2</span>
+          <span class="tag" id="budgets-source-pill">Sample data</span>
           <button type="button" class="btn btn-primary" id="open-add-budget-btn">+ Set Budget</button>
         </div>
       </div>
@@ -381,9 +367,9 @@
           <div class="card-header">
             <div>
               <h3 class="card-title">Coach Advice</h3>
-              <p class="card-subtitle">Generated solely from Analyst figures &mdash; never invented numbers</p>
+              <p class="card-subtitle">Based only on your real spending numbers</p>
             </div>
-            <span class="tag ink mono-tag">04 COACH</span>
+            <span class="tag ink">Coach</span>
           </div>
           <p id="coach-advice-text" style="margin: 0 0 14px; font-size: 0.94rem; line-height: 1.55;"></p>
           <div id="coach-triggers"></div>
@@ -398,10 +384,10 @@
       <div class="section-bar">
         <div>
           <h2 class="section-heading">Receipts &amp; Menus</h2>
-          <p class="card-subtitle">Workflow B &middot; Extracted itemised prices saved to <code>receipts</code>, spending to <code>02</code>, dishes to <code>08</code></p>
+          <p class="card-subtitle" title="Workflow B &middot; saves to receipts, 02 and 08">Items and prices read from your receipt and menu photos</p>
         </div>
         <div class="btn-row">
-          <span class="tag mono-tag" id="receipts-source-pill">SAMPLE &middot; R4</span>
+          <span class="tag" id="receipts-source-pill">Sample data</span>
           <button type="button" class="btn btn-primary" data-goto-tab="today">Upload Receipt in Chat</button>
         </div>
       </div>
@@ -417,10 +403,10 @@
       <div class="section-bar">
         <div>
           <h2 class="section-heading">Monthly Finance Report</h2>
-          <p class="card-subtitle">Workflow 14 &middot; Computed month-vs-month table, QuickChart visuals &amp; grounded summary</p>
+          <p class="card-subtitle" title="Workflow 14 &middot; QuickChart">This month compared with last month</p>
         </div>
         <div class="btn-row">
-          <span class="tag mono-tag" id="reports-source-pill">SAMPLE &middot; R2</span>
+          <span class="tag" id="reports-source-pill">Sample data</span>
           <button type="button" class="btn btn-primary" id="regen-report-btn">Regenerate Report</button>
         </div>
       </div>
@@ -449,10 +435,10 @@
       <div class="section-bar">
         <div>
           <h2 class="section-heading">Profile &amp; Goals</h2>
-          <p class="card-subtitle">Role 6 &middot; Workflow 11 (<code>POST /webhook/ca2-profile</code>) &middot; Writes <code>profile</code>, reads <code>meals</code> in code</p>
+          <p class="card-subtitle" title="Role 6 &middot; Workflow 11 (POST /webhook/ca2-profile)">Your name, daily calorie goal, diet and area</p>
         </div>
         <div class="btn-row">
-          <span class="tag mono-tag" id="profile-conn-pill">LIVE &middot; W11</span>
+          <span class="tag" id="profile-conn-pill">Live</span>
           <button type="button" class="btn btn-sm" id="profile-refresh-btn">Refresh</button>
         </div>
       </div>
@@ -465,13 +451,13 @@
           <div class="card-header">
             <div>
               <h3 class="card-title">Saved Profile &amp; Today&rsquo;s Progress</h3>
-              <p class="card-subtitle">Single-user demo key &mdash; calories summed in code from today&rsquo;s rows in <code>meals</code></p>
+              <p class="card-subtitle">Today&rsquo;s calories are added up from your meals diary</p>
             </div>
           </div>
 
           <form id="profile-load-form" class="btn-row" style="margin-bottom: 14px; align-items: flex-end;">
             <div class="form-field" style="flex: 1; min-width: 160px;">
-              <label for="profile-id-input">Profile ID (<code>a-z, 0-9, -, _</code>)</label>
+              <label for="profile-id-input" title="2-30 characters: a-z, 0-9, - or _">Profile ID</label>
               <input id="profile-id-input" class="input mono" type="text" value="demo"
                 pattern="[a-z0-9_-]{2,30}" placeholder="demo" required />
             </div>
@@ -492,7 +478,7 @@
             <div>
               <h3 class="card-title" id="profile-form-title">Create or Edit Profile</h3>
               <p class="card-subtitle">
-                <code>edit</code> and <code>reset</code> return <code>confirm_needed</code> first &mdash; nothing writes until you confirm.
+                You&rsquo;ll be asked to confirm before any change is saved.
               </p>
             </div>
           </div>
@@ -507,7 +493,7 @@
               <label for="pf-goal">Daily Calorie Goal (kcal)</label>
               <input id="pf-goal" class="input tabular" type="number" min="1000" max="4000" step="10"
                 value="2000" required />
-              <span class="field-hint">Validated 1000&ndash;4000 integer (app limit, not medical advice)</span>
+              <span class="field-hint">Between 1,000 and 4,000 (app limit, not medical advice)</span>
             </div>
 
             <div class="form-field">
@@ -523,7 +509,7 @@
             <div class="form-field full">
               <label for="pf-area">Default Singapore Area (max 60 chars)</label>
               <input id="pf-area" class="input" type="text" maxlength="60" placeholder="e.g. Woodlands, Tampines, Bugis" />
-              <span class="field-hint">Used by Workflow 12 when searching without GPS coordinates.</span>
+              <span class="field-hint">Used to search for food nearby when GPS is off.</span>
             </div>
 
             <div class="form-field full">
@@ -544,10 +530,10 @@
       <div class="section-bar">
         <div>
           <h2 class="section-heading">Nearby Healthier Food</h2>
-          <p class="card-subtitle">Role 6 &middot; Workflow 12 (<code>POST /webhook/ca2-nearby</code>) &middot; OpenStreetMap Overpass/Nominatim &amp; <code>saved_places</code></p>
+          <p class="card-subtitle" title="Role 6 &middot; Workflow 12 (POST /webhook/ca2-nearby)">Find healthier places to eat near you</p>
         </div>
         <div class="btn-row">
-          <span class="tag mono-tag" id="map-conn-pill">LIVE &middot; W12</span>
+          <span class="tag" id="map-conn-pill">Live</span>
           <button type="button" class="btn btn-sm" id="map-refresh-saved-btn">Refresh Saved</button>
         </div>
       </div>
@@ -626,7 +612,7 @@
             <div class="card-header">
               <div>
                 <h3 class="card-title">Ranked Places (Top 10)</h3>
-                <p class="card-subtitle" id="map-results-meta">Run a search to view distance, OSM tags, and score reasons</p>
+                <p class="card-subtitle" id="map-results-meta">Search an area to see places, distance and why they rank</p>
               </div>
             </div>
             <div id="map-results-list"></div>
@@ -636,7 +622,7 @@
             <div class="card-header">
               <div>
                 <h3 class="card-title">Saved Favourites</h3>
-                <p class="card-subtitle" id="saved-places-meta">Stored in <code>saved_places</code> (max 30)</p>
+                <p class="card-subtitle" id="saved-places-meta">Up to 30 favourite places</p>
               </div>
             </div>
             <div id="saved-places-list"></div>
@@ -650,6 +636,47 @@
     <span>C389 CA2 &middot; Team 2 &middot; S1 Meal &amp; Nutrition Logger (made-up data &amp; own photos only)</span>
     <span>Map data &copy; OpenStreetMap contributors</span>
   </footer>
+
+  <!-- Phone-only bottom tab bar (top tabs are hidden on small screens) -->
+  <nav class="bottom-nav" aria-label="Main sections (phone)">
+    <button type="button" class="bnav-btn active" data-bnav="today" aria-current="page">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7" /><path d="M5 10v10h14V10" /></svg>
+      <span>Today</span>
+    </button>
+    <button type="button" class="bnav-btn" data-bnav="records">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 8h6" /><path d="M9 12h6" /><path d="M9 16h4" /></svg>
+      <span>Diary</span>
+    </button>
+    <button type="button" class="bnav-btn" data-bnav="chat">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" /></svg>
+      <span>Chat</span>
+    </button>
+    <button type="button" class="bnav-btn" data-bnav="budgets">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2" /><path d="M3 10h18" /><path d="M16 15h2" /></svg>
+      <span>Money</span>
+    </button>
+    <button type="button" class="bnav-btn" data-bnav="more">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5" /><circle cx="12" cy="12" r="1.5" /><circle cx="19" cy="12" r="1.5" /></svg>
+      <span>More</span>
+    </button>
+  </nav>
+
+  <!-- "More" sheet for the phone bottom bar -->
+  <div class="modal-backdrop sheet-backdrop hidden" id="more-modal" role="dialog" aria-modal="true" aria-labelledby="more-modal-title">
+    <div class="modal-card sheet-card">
+      <div class="modal-head">
+        <h3 class="modal-title" id="more-modal-title">More</h3>
+        <button type="button" class="close-btn" data-close-modal="more-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="quick-actions-list">
+        <button type="button" class="quick-action-item" data-more-tab="plan"><div><strong>Meal Plan</strong><span>Plan the week&rsquo;s meals</span></div><span>&rarr;</span></button>
+        <button type="button" class="quick-action-item" data-more-tab="receipts"><div><strong>Receipts</strong><span>Items read from receipt and menu photos</span></div><span>&rarr;</span></button>
+        <button type="button" class="quick-action-item" data-more-tab="reports"><div><strong>Monthly Report</strong><span>This month vs last month</span></div><span>&rarr;</span></button>
+        <button type="button" class="quick-action-item" data-more-tab="profile"><div><strong>Profile &amp; Goals</strong><span>Calorie goal, diet and area</span></div><span>&rarr;</span></button>
+        <button type="button" class="quick-action-item" data-more-tab="map"><div><strong>Nearby Food Map</strong><span>Healthier places near you</span></div><span>&rarr;</span></button>
+      </div>
+    </div>
+  </div>
 
   <!-- Floating Black "+" Quick Log Button -->
   <button type="button" class="fab" id="fab-btn" aria-label="Quick log">+</button>
@@ -790,7 +817,7 @@
         <div class="form-field full">
           <label for="rn-new-name">New Nickname (max 40 characters)</label>
           <input id="rn-new-name" class="input" type="text" maxlength="40" required />
-          <span class="field-hint">Sends to Workflow 12 to preview the rename before writing.</span>
+          <span class="field-hint">You will see a preview before it is saved.</span>
         </div>
         <div class="form-field full">
           <div class="btn-row" style="justify-content: flex-end;">
@@ -869,6 +896,9 @@
       webhookUrl: "https://agenticflows.tokencraze.org/webhook/a9ee0e49-12c0-4311-81f6-7ae4d1b20d41/chat", // <<< swap to team Hub chat URL when merged
       target: "#chat",
       mode: "fullscreen",
+      // Photo upload (food / receipt / menu). The Hub's Chat Trigger must also have "Allow File Uploads" on.
+      allowFileUploads: true,
+      allowedFilesMimeTypes: "image/*",
       initialMessages: [
         "Ask me about your meals, calories, or spending — or attach a food or receipt photo."
       ],
