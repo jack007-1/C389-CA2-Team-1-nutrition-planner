@@ -1,0 +1,889 @@
+{
+  "name": "11 Profile & Goals",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 11 Profile & Goals  (Role 6: Profile & nearby food)\n**Built by:** Jack (Chen Zexin) · Team 2 · S1 Meal & Nutrition Logger\n\n**What it does:** create, view, edit and reset the user's profile (name, calorie goal, dietary preference, area). View also shows today's calories against the goal, added up in code from the meals tab (no AI).\n\n**Called by:** the web page Profile tab, POST to the webhook. Not a Hub tool (the Hub keeps its 7).\n\n**Input (JSON body):** action (create / view / edit / reset), profile_id, and for create/edit: name, calorie_goal, dietary_pref (none / vegetarian / vegan / halal), area. edit and reset also need confirm: true on the second call.\n\n**Output:** JSON with status: created / ok / confirm_needed / updated / reset / rejected / error.\n\n**Tabs:** writes `profile` (owned by role 6). Reads `meals` (role 1) but never changes it.",
+        "height": 380,
+        "width": 620,
+        "color": 4
+      },
+      "id": "ca6de700-28ed-4067-8ea7-bb5f04df1660",
+      "name": "Note 11982c80",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -224,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Before the first run\n1. Add a tab named **profile** with these headers in row 1:\nprofile_id · name · calorie_goal · dietary_pref · area · created_at · updated_at\n2. The **meals** tab must exist for the progress part (role 1 owns it).\n3. Spreadsheet: points at your Lesson 10 sheet. Switch every Sheets node to the team sheet on the nominated account when merging.\n4. Webhook allowed origin: change localhost:8080 to the team page address.",
+        "height": 300,
+        "width": 520,
+        "color": 6
+      },
+      "id": "f073acdd-c077-4812-a0af-4a5fd6825bba",
+      "name": "Note 616e4485",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        672,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ca2-profile",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "http://localhost:8080"
+        }
+      },
+      "id": "49ed7679-f0e2-4711-90b9-57e272f21d39",
+      "name": "Profile Request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "d17dec74-809f-428c-b942-511f03b12bce",
+      "notes": "Allowed origin is http://localhost:8080 for local testing. Change it to the exact address of the team page before the demo. Never use *."
+    },
+    {
+      "parameters": {
+        "jsCode": "// 11 Profile & Goals: check the request from the web page.\n// Every rule is in code, so a bad request is refused before anything is read or written.\nconst body = $input.first().json.body || {};\n\nconst ACTIONS = ['create', 'view', 'edit', 'reset'];\nconst DIETS = ['none', 'vegetarian', 'vegan', 'halal'];\nconst GOAL_MIN = 1000;   // team-chosen sanity limits for the app, not health advice\nconst GOAL_MAX = 4000;\n\nconst has = (k) => body[k] !== undefined && body[k] !== null && String(body[k]).trim() !== '';\nconst action = String(body.action || '').trim().toLowerCase();\nconst profile_id = String(body.profile_id || '').trim().toLowerCase();\nconst confirm = body.confirm === true || String(body.confirm).toLowerCase() === 'true';\n\nconst errors = [];\nif (!ACTIONS.includes(action)) errors.push(`action must be one of: ${ACTIONS.join(', ')}.`);\nif (!/^[a-z0-9_-]{2,30}$/.test(profile_id)) errors.push('profile_id must be 2 to 30 letters, digits, - or _.');\n\nconst fields = {};\nif (action === 'create' || action === 'edit') {\n  if (has('name')) {\n    const v = String(body.name).trim();\n    if (v.length > 40) errors.push('name must be 40 characters or fewer.');\n    else fields.name = v;\n  }\n  if (has('calorie_goal')) {\n    const n = Number(body.calorie_goal);\n    if (!Number.isInteger(n) || n < GOAL_MIN || n > GOAL_MAX) {\n      errors.push(`calorie_goal must be a whole number from ${GOAL_MIN} to ${GOAL_MAX}.`);\n    } else fields.calorie_goal = n;\n  }\n  if (has('dietary_pref')) {\n    const v = String(body.dietary_pref).trim().toLowerCase();\n    if (!DIETS.includes(v)) errors.push(`dietary_pref must be one of: ${DIETS.join(', ')}.`);\n    else fields.dietary_pref = v;\n  }\n  if (has('area')) {\n    const v = String(body.area).trim();\n    if (v.length > 60) errors.push('area must be 60 characters or fewer.');\n    else fields.area = v;\n  }\n  if (action === 'create') {\n    if (!has('name')) errors.push('create needs a name.');\n    if (!has('calorie_goal')) errors.push('create needs a calorie_goal.');\n    if (!('dietary_pref' in fields) && !has('dietary_pref')) fields.dietary_pref = 'none';\n    if (!('area' in fields) && !has('area')) fields.area = '';\n  }\n  if (action === 'edit' && errors.length === 0 && Object.keys(fields).length === 0) {\n    errors.push('edit needs at least one of: name, calorie_goal, dietary_pref, area.');\n  }\n}\n\nreturn [{\n  json: {\n    valid: errors.length === 0,\n    reason: errors.join(' '),\n    action,\n    profile_id,\n    confirm,\n    fields,\n    today: $now.setZone('Asia/Singapore').toFormat('yyyy-MM-dd'),\n    now_iso: new Date().toISOString()\n  }\n}];\n"
+      },
+      "id": "bb49efb8-22d1-4524-a341-a2bbfc2ca7ab",
+      "name": "Check the Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        300
+      ],
+      "notes": "All validation is in code. A bad request is refused here and nothing is read or written."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3c63105d-1516-4621-abb4-f19c5129342a",
+              "leftValue": "={{ $json.valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8ccb8ed1-177f-4fdc-ba28-0f2116b91c70",
+      "name": "Request OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'rejected', reason: $json.reason }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "ae0f8cea-3e1d-408d-b924-90b11f14c28f",
+      "name": "Send Refusal",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "159egyhDMPiOEdGePnvek7uNcsmcENBOHiE09Pw6a07A",
+          "mode": "list",
+          "cachedResultName": "C389 lesson 10 chen zexin ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/159egyhDMPiOEdGePnvek7uNcsmcENBOHiE09Pw6a07A/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "profile",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "3f4b40f8-dc65-450c-b7c8-4f32afac6861",
+      "name": "Read the profile Tab",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        672,
+        280
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "fELnc9UdsU10BLYk",
+          "name": "Google Sheets kingdod26@gmail.com"
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'error', reason: 'Could not reach the spreadsheet. Nothing was changed. Please try again.' }) }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "bef6a4b5-8446-493f-8739-bac7a280eb82",
+      "name": "Send Service Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// 11 Profile & Goals: compare the request with what is in the profile tab and decide one operation.\n// op is one of: append, update, delete, view, preview, reject.\nconst req = $('Check the Request').first().json;\nconst rows = $input.all()\n  .map((i) => i.json)\n  .filter((r) => r && r.profile_id !== undefined && String(r.profile_id).trim() !== '');\n\nconst matches = rows.filter((r) => String(r.profile_id).trim().toLowerCase() === req.profile_id);\nconst current = matches[0] || null;\nconst COLS = ['profile_id', 'name', 'calorie_goal', 'dietary_pref', 'area', 'created_at', 'updated_at'];\nconst clean = (r) => {\n  const o = {};\n  for (const c of COLS) o[c] = r[c] === undefined ? '' : r[c];\n  o.calorie_goal = Number(o.calorie_goal);\n  return o;\n};\n\nlet out;\nconst reject = (reason) => ({ op: 'reject', response: { status: 'rejected', reason } });\n\nif (req.action === 'create') {\n  if (current) {\n    out = reject(`A profile for ${req.profile_id} already exists. Use edit to change it.`);\n  } else {\n    const row = {\n      profile_id: req.profile_id,\n      name: req.fields.name,\n      calorie_goal: req.fields.calorie_goal,\n      dietary_pref: req.fields.dietary_pref,\n      area: req.fields.area,\n      created_at: req.now_iso,\n      updated_at: req.now_iso\n    };\n    out = { op: 'append', row, response: { status: 'created', profile: row } };\n  }\n} else if (!current) {\n  out = reject(`No profile found for ${req.profile_id}. Create one first.`);\n} else if (req.action === 'view') {\n  out = { op: 'view', profile: clean(current) };\n} else if (req.action === 'edit') {\n  const before = clean(current);\n  const changes = {};\n  for (const [k, v] of Object.entries(req.fields)) {\n    if (String(before[k]) !== String(v)) changes[k] = { from: before[k], to: v };\n  }\n  if (Object.keys(changes).length === 0) {\n    out = reject('Nothing to change: the new values are the same as the saved ones.');\n  } else if (!req.confirm) {\n    const list = Object.entries(changes).map(([k, c]) => `${k} from \"${c.from}\" to \"${c.to}\"`).join(', ');\n    out = {\n      op: 'preview',\n      response: {\n        status: 'confirm_needed',\n        message: `Change profile ${req.profile_id}: ${list}? Send the same request again with confirm: true to save it.`,\n        entry: before,\n        changes\n      }\n    };\n  } else {\n    const row = { ...before, ...req.fields, updated_at: req.now_iso };\n    out = { op: 'update', row, response: { status: 'updated', profile: row, changes } };\n  }\n} else if (req.action === 'reset') {\n  const before = clean(current);\n  if (!req.confirm) {\n    out = {\n      op: 'preview',\n      response: {\n        status: 'confirm_needed',\n        message: `Reset will delete the profile for ${req.profile_id} (${before.name}, goal ${before.calorie_goal} kcal). Meals are kept. Send again with confirm: true to delete it.`,\n        entry: before\n      }\n    };\n  } else {\n    out = { op: 'delete', row_number: current.row_number, response: { status: 'reset', deleted: before } };\n  }\n}\n\nif (matches.length > 1 && out.response) {\n  out.response.warning = `${matches.length} rows share profile_id ${req.profile_id}; only the first was used. Remove the extra rows in the sheet.`;\n}\nreturn [{ json: out }];\n"
+      },
+      "id": "ae42ea64-7de2-4f24-ac85-973bc91146e4",
+      "name": "Decide What to Do",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        280
+      ],
+      "notes": "Edit and reset never write on the first call: they send the entry back with status confirm_needed. Only a second call with confirm: true writes."
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "849e2731-a7c2-4ea6-9b48-6b28c4bb3bef",
+                    "leftValue": "={{ $json.op }}",
+                    "rightValue": "append",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "append"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "2171dbc8-0922-4c14-be74-608ec6317653",
+                    "leftValue": "={{ $json.op }}",
+                    "rightValue": "update",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "update"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "be6c3ea5-fafa-42f1-9ade-a4858b357d3f",
+                    "leftValue": "={{ $json.op }}",
+                    "rightValue": "delete",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "delete"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "3f5d44f1-19d2-42f1-b608-979721eee227",
+                    "leftValue": "={{ $json.op }}",
+                    "rightValue": "view",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "view"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "d9a57c4d-9699-476e-8be9-23b4f702983a",
+                    "leftValue": "={{ $json.op }}",
+                    "rightValue": "preview",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "preview"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "d541ad66-e622-4585-a8ba-cf3e84ec3d78",
+                    "leftValue": "={{ $json.op }}",
+                    "rightValue": "reject",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "reject"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ec97ecdb-8bc8-4aea-b289-0ee2bac680b6",
+      "name": "Which Operation?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1120,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "159egyhDMPiOEdGePnvek7uNcsmcENBOHiE09Pw6a07A",
+          "mode": "list",
+          "cachedResultName": "C389 lesson 10 chen zexin ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/159egyhDMPiOEdGePnvek7uNcsmcENBOHiE09Pw6a07A/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "profile",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "profile_id": "={{ $json.row.profile_id }}",
+            "name": "={{ $json.row.name }}",
+            "calorie_goal": "={{ $json.row.calorie_goal }}",
+            "dietary_pref": "={{ $json.row.dietary_pref }}",
+            "area": "={{ $json.row.area }}",
+            "created_at": "={{ $json.row.created_at }}",
+            "updated_at": "={{ $json.row.updated_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "profile_id",
+              "displayName": "profile_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "calorie_goal",
+              "displayName": "calorie_goal",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "dietary_pref",
+              "displayName": "dietary_pref",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "area",
+              "displayName": "area",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "58ea95a0-a516-461a-aab9-3dcbebd24426",
+      "name": "Add to profile",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1344,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "fELnc9UdsU10BLYk",
+          "name": "Google Sheets kingdod26@gmail.com"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "159egyhDMPiOEdGePnvek7uNcsmcENBOHiE09Pw6a07A",
+          "mode": "list",
+          "cachedResultName": "C389 lesson 10 chen zexin ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/159egyhDMPiOEdGePnvek7uNcsmcENBOHiE09Pw6a07A/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "profile",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "profile_id": "={{ $json.row.profile_id }}",
+            "name": "={{ $json.row.name }}",
+            "calorie_goal": "={{ $json.row.calorie_goal }}",
+            "dietary_pref": "={{ $json.row.dietary_pref }}",
+            "area": "={{ $json.row.area }}",
+            "created_at": "={{ $json.row.created_at }}",
+            "updated_at": "={{ $json.row.updated_at }}"
+          },
+          "matchingColumns": [
+            "profile_id"
+          ],
+          "schema": [
+            {
+              "id": "profile_id",
+              "displayName": "profile_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "calorie_goal",
+              "displayName": "calorie_goal",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "dietary_pref",
+              "displayName": "dietary_pref",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "area",
+              "displayName": "area",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "3b87a9cd-0953-4089-a995-54ffbffdd6f1",
+      "name": "Update profile",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1344,
+        180
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "fELnc9UdsU10BLYk",
+          "name": "Google Sheets kingdod26@gmail.com"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "documentId": {
+          "__rl": true,
+          "value": "159egyhDMPiOEdGePnvek7uNcsmcENBOHiE09Pw6a07A",
+          "mode": "list",
+          "cachedResultName": "C389 lesson 10 chen zexin ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/159egyhDMPiOEdGePnvek7uNcsmcENBOHiE09Pw6a07A/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "profile",
+          "mode": "name"
+        },
+        "startIndex": "={{ $json.row_number }}",
+        "numberToDelete": 1
+      },
+      "id": "c6888e7c-2dc1-4079-b1fb-4d5e5254bfa3",
+      "name": "Delete the profile Row",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1344,
+        360
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "fELnc9UdsU10BLYk",
+          "name": "Google Sheets kingdod26@gmail.com"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "notes": "Deletes exactly one row: the row_number read from the sheet a moment ago. Runs only after the user confirmed."
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "159egyhDMPiOEdGePnvek7uNcsmcENBOHiE09Pw6a07A",
+          "mode": "list",
+          "cachedResultName": "C389 lesson 10 chen zexin ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/159egyhDMPiOEdGePnvek7uNcsmcENBOHiE09Pw6a07A/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "meals",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "3cabfa33-3415-4d82-aaf8-3d8e15215bab",
+      "name": "Read the meals Tab",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1344,
+        560
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "fELnc9UdsU10BLYk",
+          "name": "Google Sheets kingdod26@gmail.com"
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 11 Profile & Goals: today's calories against the goal, worked out in code (no AI).\n// Reads the meals tab (owned by role 1, read only here).\nconst req = $('Check the Request').first().json;\nconst profile = $('Decide What to Do').first().json.profile;\nconst items = $input.all().map((i) => i.json);\n\n// Google Sheets can hand back a date as a serial number; turn it back into YYYY-MM-DD.\nconst toDate = (v) => {\n  if (typeof v === 'number' && Number.isFinite(v)) {\n    return new Date(Math.round((v - 25569) * 86400000)).toISOString().slice(0, 10);\n  }\n  return String(v || '').trim().slice(0, 10);\n};\n\nlet progress;\nif (items.some((r) => r && r.error)) {\n  progress = { available: false, message: \"Could not read the meals tab, so today's calories are not shown.\" };\n} else {\n  const today = req.today;\n  const todays = items.filter((r) => r && r.meal_id !== undefined && String(r.meal_id).trim() !== '' && toDate(r.date) === today);\n  let total = 0;\n  let counted = 0;\n  let missing = 0;\n  for (const r of todays) {\n    const raw = String(r.calories ?? '').trim();\n    const c = Number(raw);\n    if (raw !== '' && Number.isFinite(c) && c >= 0) { total += c; counted += 1; } else { missing += 1; }\n  }\n  total = Math.round(total);\n  const goal = Number(profile.calorie_goal);\n  const remaining = goal - total;\n  const percent = goal > 0 ? Math.round((total / goal) * 1000) / 10 : null;\n  const status = todays.length === 0 ? 'no_meals' : total > goal ? 'over_goal' : percent >= 80 ? 'near_goal' : 'under_goal';\n\n  let message;\n  if (todays.length === 0) {\n    message = `No meals logged today (${today}) yet. Your goal is ${goal} kcal.`;\n  } else {\n    message = `Today (${today}) you have logged ${total} kcal of your ${goal} kcal goal (${percent}%).`;\n    message += remaining < 0 ? ` You are ${-remaining} kcal over.` : ` ${remaining} kcal left.`;\n    if (missing > 0) message += ` ${missing} meal(s) have no calorie value and are not counted.`;\n  }\n  progress = { available: true, date: today, meals_today: todays.length, meals_counted: counted, meals_without_calories: missing, total_kcal: total, goal_kcal: goal, remaining_kcal: remaining, percent_of_goal: percent, status, message };\n}\n\nreturn [{ json: { status: 'ok', profile, progress } }];\n"
+      },
+      "id": "1d289e7b-2de1-4ada-9bf5-37e1f3a092b1",
+      "name": "Work Out Today's Calories",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        560
+      ],
+      "notes": "Totals, % of goal and kcal left are worked out here, not by a model. Meals with a blank calories cell are counted separately and not added."
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "ef120653-145f-4b78-b10b-8edca9491329",
+      "name": "Send the Profile",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1792,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($('Decide What to Do').first().json.response) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "6d105673-91ef-41a0-bfd6-106f09d1a683",
+      "name": "Send the Result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1792,
+        220
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Profile Request": {
+      "main": [
+        [
+          {
+            "node": "Check the Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the Request": {
+      "main": [
+        [
+          {
+            "node": "Request OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request OK?": {
+      "main": [
+        [
+          {
+            "node": "Read the profile Tab",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Refusal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the profile Tab": {
+      "main": [
+        [
+          {
+            "node": "Decide What to Do",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Service Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decide What to Do": {
+      "main": [
+        [
+          {
+            "node": "Which Operation?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Which Operation?": {
+      "main": [
+        [
+          {
+            "node": "Add to profile",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update profile",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Delete the profile Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read the meals Tab",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send the Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send the Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add to profile": {
+      "main": [
+        [
+          {
+            "node": "Send the Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Service Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update profile": {
+      "main": [
+        [
+          {
+            "node": "Send the Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Service Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete the profile Row": {
+      "main": [
+        [
+          {
+            "node": "Send the Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Service Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the meals Tab": {
+      "main": [
+        [
+          {
+            "node": "Work Out Today's Calories",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Work Out Today's Calories": {
+      "main": [
+        [
+          {
+            "node": "Send the Profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}

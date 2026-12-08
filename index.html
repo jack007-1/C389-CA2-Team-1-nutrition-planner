@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meal &amp; Spending Assistant — C389 Team 2</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@n8n/chat@1.41.4/dist/style.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Sticky Top Header & Underline Navigation -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3a9 9 0 1 0 9 9" />
+            <path d="M12 7v5l3 2" />
+            <path d="M18 3v6" />
+            <path d="M21 6h-6" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 class="brand-title">Meal &amp; Spending Assistant</h1>
+          <p class="brand-sub">C389-005 Team 2 &middot; S1 Meal &amp; Nutrition Logger</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" class="btn btn-primary btn-sm desktop-quick-btn" id="header-quick-btn" title="Quick Log">
+          + Quick Log
+        </button>
+        <button type="button" class="util-btn" id="header-profile-btn" title="Open Profile &amp; Goals (Workflow 11)">
+          <span class="status-dot" id="profile-live-dot"></span>
+          <span class="mono" id="header-profile-label">demo</span>
+        </button>
+        <button type="button" class="util-btn" id="open-settings-btn" title="Configure Webhook URLs">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+          <span>Webhooks</span>
+        </button>
+      </div>
+    </div>
+
+    <nav class="nav-wrap" aria-label="Main sections">
+      <div class="tab-nav" role="tablist">
+        <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="today">
+          Today &amp; Chat
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="records">
+          Records <span class="tab-code">08</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="plan">
+          Plan <span class="tab-code">13</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="budgets">
+          Budgets <span class="tab-code">04</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="receipts">
+          Receipts <span class="tab-code">B</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="reports">
+          Reports <span class="tab-code">14</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="profile">
+          Profile <span class="tab-code">11</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="map">
+          Map <span class="tab-code">12</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="app-main">
+    <!-- ===================================================================
+         TAB 1: TODAY & CHAT
+         =================================================================== -->
+    <section id="panel-today" class="tab-panel active" role="tabpanel">
+      <div class="home-grid">
+        <!-- Left: Daily Nutrition & Spending Overview -->
+        <div>
+          <div class="day-strip-bar">
+            <div class="day-strip-nav">
+              <button type="button" class="day-arrow" id="home-prev-day" aria-label="Previous day">&lsaquo;</button>
+              <strong id="home-date-label">Today</strong>
+              <span class="mono" id="home-date-iso" style="color: var(--ink-3);"></span>
+              <button type="button" class="day-arrow" id="home-next-day" aria-label="Next day">&rsaquo;</button>
+              <button type="button" class="btn btn-sm" id="home-today-btn">Today</button>
+            </div>
+            <a href="#chat-card" class="btn btn-primary btn-sm mobile-chat-jump">Jump to Chat &darr;</a>
+          </div>
+
+          <div class="day-strip" id="home-day-strip" aria-label="Last 7 days"></div>
+
+          <!-- Daily Calories Hero Card with 4-Stat Footer -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Daily Energy Balance</h2>
+                <p class="card-subtitle" id="home-cal-status-msg">Checking Profile &amp; Goals (Workflow 11)&hellip;</p>
+              </div>
+              <span class="tag mono-tag" id="home-cal-source-pill">LOADING</span>
+            </div>
+
+            <div class="calorie-hero">
+              <div>
+                <div>
+                  <span class="calorie-hero-number tabular" id="home-cal-left">&mdash;</span>
+                  <span class="calorie-hero-unit">kcal</span>
+                </div>
+                <div class="calorie-hero-label" id="home-cal-left-label">Remaining for today</div>
+              </div>
+
+              <div class="ring-wrap" aria-hidden="true">
+                <svg class="ring-svg" viewBox="0 0 100 100">
+                  <circle class="ring-bg" cx="50" cy="50" r="42" stroke-width="7.5"></circle>
+                  <circle class="ring-fg" id="home-cal-ring" cx="50" cy="50" r="42" stroke-width="7.5"
+                    stroke="#09090b" stroke-dasharray="263.89" stroke-dashoffset="263.89"></circle>
+                </svg>
+                <div class="ring-center tabular">
+                  <span id="home-cal-pct">0%</span>
+                  <small>of goal</small>
+                </div>
+              </div>
+            </div>
+
+            <div class="hero-stats-strip tabular">
+              <div class="stat-cell">
+                <div class="stat-cell-label">Consumed</div>
+                <div class="stat-cell-val" id="home-cal-eaten">0 kcal</div>
+                <div class="stat-cell-sub" id="home-cal-goal">Goal 2,000</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-cell-label">Meals Logged</div>
+                <div class="stat-cell-val" id="home-meal-count">0</div>
+                <div class="stat-cell-sub" id="home-meal-sources">all bands</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-cell-label">Food Spend</div>
+                <div class="stat-cell-val" id="home-day-spend">$0.00</div>
+                <div class="stat-cell-sub">selected day</div>
+              </div>
+              <div class="stat-cell">
+                <div class="stat-cell-label">Sodium Watch</div>
+                <div class="stat-cell-val" id="home-day-sodium">0 mg</div>
+                <div class="stat-cell-sub">HPB limit 2,000 mg</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Three Detailed Macro Cards -->
+          <div class="macro-grid" aria-label="Daily macronutrients">
+            <div class="macro-card">
+              <div class="macro-top">
+                <span class="macro-name">Protein</span>
+                <span class="macro-dot" style="background: var(--protein);"></span>
+              </div>
+              <div class="macro-main tabular">
+                <span class="macro-val" id="macro-protein-left">0g left</span>
+                <span class="macro-pct" id="pct-protein">0%</span>
+              </div>
+              <div class="macro-bar"><div class="macro-bar-fill" id="bar-protein" style="width:0%; background: var(--protein);"></div></div>
+              <div class="macro-foot tabular" id="macro-protein-sub">0g / 125g target</div>
+            </div>
+
+            <div class="macro-card">
+              <div class="macro-top">
+                <span class="macro-name">Carbs</span>
+                <span class="macro-dot" style="background: var(--carbs);"></span>
+              </div>
+              <div class="macro-main tabular">
+                <span class="macro-val" id="macro-carbs-left">0g left</span>
+                <span class="macro-pct" id="pct-carbs">0%</span>
+              </div>
+              <div class="macro-bar"><div class="macro-bar-fill" id="bar-carbs" style="width:0%; background: var(--carbs);"></div></div>
+              <div class="macro-foot tabular" id="macro-carbs-sub">0g / 225g target</div>
+            </div>
+
+            <div class="macro-card">
+              <div class="macro-top">
+                <span class="macro-name">Fat</span>
+                <span class="macro-dot" style="background: var(--fat);"></span>
+              </div>
+              <div class="macro-main tabular">
+                <span class="macro-val" id="macro-fat-left">0g left</span>
+                <span class="macro-pct" id="pct-fat">0%</span>
+              </div>
+              <div class="macro-bar"><div class="macro-bar-fill" id="bar-fat" style="width:0%; background: var(--fat);"></div></div>
+              <div class="macro-foot tabular" id="macro-fat-sub">0g / 67g target</div>
+            </div>
+          </div>
+
+          <!-- Monthly Spending Card with Top Category Breakdown (Seedly-style) -->
+          <div class="card" style="margin-top: 12px;">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Monthly Spending &amp; Budget</h2>
+                <p class="card-subtitle" id="home-spend-pace">Safe-to-spend pace computed in code</p>
+              </div>
+              <div class="btn-row">
+                <span class="tag mono-tag" id="home-spend-pill">SAMPLE &middot; R2</span>
+                <button type="button" class="btn btn-sm" data-goto-tab="budgets">Budgets &rarr;</button>
+              </div>
+            </div>
+
+            <div class="spending-head tabular">
+              <span class="spending-big" id="home-spend-total">$0.00</span>
+              <span class="card-subtitle" id="home-spend-budget">of $0.00 total budget</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill ok" id="home-spend-bar" style="width: 0%;"></div>
+            </div>
+
+            <div class="mini-cat-list" id="home-top-categories"></div>
+          </div>
+
+          <!-- Recently Eaten Card (With Full Macro & Time Details) -->
+          <div class="card" style="margin-top: 12px;">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Logged Meals</h2>
+                <p class="card-subtitle" id="home-recent-sub">Nutrition breakdown &amp; SGD cost per item</p>
+              </div>
+              <div class="btn-row">
+                <button type="button" class="btn btn-sm" id="home-quick-log-btn">+ Add Meal</button>
+                <button type="button" class="btn btn-sm" data-goto-tab="records">Full Diary &rarr;</button>
+              </div>
+            </div>
+            <div class="meal-list" id="home-recent-list"></div>
+          </div>
+        </div>
+
+        <!-- Right: Live Embedded n8n Chat Assistant -->
+        <aside class="card chat-panel-card" id="chat-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Assistant Chat</h2>
+              <p class="card-subtitle">01 Main Hub &middot; 7 tools &middot; Food photos &amp; receipts routed via IF node</p>
+            </div>
+            <span class="tag live mono-tag">LIVE &middot; HUB</span>
+          </div>
+
+          <p class="intro-copy">
+            Log meals, upload a food or receipt photo, check daily calories, or ask spending questions.
+            Plain food photos estimate nutrition only (no price guessed); receipt/menu photos log both items and spending.
+          </p>
+
+          <p class="examples-label">Sample prompts (click to copy)</p>
+          <ul class="examples-list">
+            <li>
+              <button type="button" class="example-chip" data-copy-prompt="Here is a photo of my lunch, please log it.">
+                <span>&ldquo;Here is a photo of my lunch, please log it.&rdquo;</span>
+                <span class="copy-hint">COPY</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="example-chip" data-copy-prompt="I had steamed chicken rice for lunch, $5.00">
+                <span>&ldquo;I had steamed chicken rice for lunch, $5.00&rdquo;</span>
+                <span class="copy-hint">COPY</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" class="example-chip" data-copy-prompt="How much did I spend on food this month?">
+                <span>&ldquo;How much did I spend on food this month?&rdquo;</span>
+                <span class="copy-hint">COPY</span>
+              </button>
+            </li>
+          </ul>
+
+          <!-- Empty mount container required by @n8n/chat@1.41.4 -->
+          <div id="chat"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 2: RECORDS — 08 Meals Diary (Healthy 365 Time Bands + Search/Filter)
+         =================================================================== -->
+    <section id="panel-records" class="tab-panel" role="tabpanel">
+      <div class="section-bar">
+        <div>
+          <h2 class="section-heading">Meals Diary</h2>
+          <p class="card-subtitle">Workflow 08 &middot; <code>meals</code> tab schema (<code>meal_id, date, meal_type, item_name, portion, calories, price_sgd, source</code>)</p>
+        </div>
+        <div class="btn-row">
+          <span class="tag mono-tag" id="records-source-pill">SAMPLE &middot; R1</span>
+          <button type="button" class="btn btn-primary" id="open-log-meal-btn">+ Log Meal</button>
+        </div>
+      </div>
+
+      <div id="records-banner" class="banner hidden"></div>
+
+      <!-- 4-Card Daily Nutrition & Cost Summary -->
+      <div class="kpi-grid-4 tabular" id="records-kpis"></div>
+
+      <div class="card">
+        <div class="day-strip-bar">
+          <div class="day-strip-nav">
+            <button type="button" class="day-arrow" id="rec-prev-day" aria-label="Previous day">&lsaquo;</button>
+            <strong id="rec-date-label">Today</strong>
+            <span class="mono" id="rec-date-iso" style="color: var(--ink-3);"></span>
+            <button type="button" class="day-arrow" id="rec-next-day" aria-label="Next day">&rsaquo;</button>
+            <button type="button" class="btn btn-sm" id="rec-today-btn">Today</button>
+          </div>
+          <div class="mono" style="color: var(--ink-2);">
+            <span id="rec-day-kcal">0 kcal</span> &middot; <span id="rec-day-sgd">$0.00</span>
+          </div>
+        </div>
+        <div class="day-strip" id="rec-day-strip"></div>
+
+        <!-- Search & Source Filter Bar -->
+        <div class="filter-bar">
+          <input id="rec-search-input" class="input" type="search" style="max-width: 280px; min-height: 34px;"
+            placeholder="Filter dishes by name..." />
+          <div class="seg-group" id="rec-source-filter" role="group" aria-label="Filter by source">
+            <button type="button" class="seg-btn active" data-src="all">All</button>
+            <button type="button" class="seg-btn" data-src="chat">Chat</button>
+            <button type="button" class="seg-btn" data-src="meal_photo">Photo</button>
+            <button type="button" class="seg-btn" data-src="receipt">Receipt</button>
+            <button type="button" class="seg-btn" data-src="web">Web</button>
+          </div>
+        </div>
+
+        <div id="records-bands"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 3: PLAN — 13 Meal Planner
+         =================================================================== -->
+    <section id="panel-plan" class="tab-panel" role="tabpanel">
+      <div class="section-bar">
+        <div>
+          <h2 class="section-heading">Weekly Meal Planner</h2>
+          <p class="card-subtitle">Workflow 13 &middot; Automated code check against your calorie goal &amp; daily food budget ($16.00/day)</p>
+        </div>
+        <div class="btn-row">
+          <span class="tag mono-tag" id="plan-source-pill">SAMPLE &middot; R1</span>
+          <button type="button" class="btn btn-primary" id="open-add-plan-btn">+ Add Planned Meal</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid-4 tabular" id="plan-kpis"></div>
+      <div id="plan-alerts" class="banner hidden"></div>
+      <div class="week-grid" id="plan-week-grid"></div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 4: BUDGETS — 04 Finance Coach
+         =================================================================== -->
+    <section id="panel-budgets" class="tab-panel" role="tabpanel">
+      <div class="section-bar">
+        <div>
+          <h2 class="section-heading">Monthly Budgets</h2>
+          <p class="card-subtitle">Workflows 03 Analyst (no AI) &amp; 04 Coach &middot; Category caps, 80%/100% alerts &amp; month-vs-month delta</p>
+        </div>
+        <div class="btn-row">
+          <span class="tag mono-tag" id="budgets-source-pill">SAMPLE &middot; R2</span>
+          <button type="button" class="btn btn-primary" id="open-add-budget-btn">+ Set Budget</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid-3 tabular" id="budgets-kpis"></div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Category Breakdown</h3>
+              <p class="card-subtitle" id="budgets-pace-summary"></p>
+            </div>
+          </div>
+          <div class="table-wrap" id="budgets-table-wrap"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Coach Advice</h3>
+              <p class="card-subtitle">Generated solely from Analyst figures &mdash; never invented numbers</p>
+            </div>
+            <span class="tag ink mono-tag">04 COACH</span>
+          </div>
+          <p id="coach-advice-text" style="margin: 0 0 14px; font-size: 0.94rem; line-height: 1.55;"></p>
+          <div id="coach-triggers"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 5: RECEIPTS — B Receipt & Menu Reader
+         =================================================================== -->
+    <section id="panel-receipts" class="tab-panel" role="tabpanel">
+      <div class="section-bar">
+        <div>
+          <h2 class="section-heading">Receipts &amp; Menus</h2>
+          <p class="card-subtitle">Workflow B &middot; Extracted itemised prices saved to <code>receipts</code>, spending to <code>02</code>, dishes to <code>08</code></p>
+        </div>
+        <div class="btn-row">
+          <span class="tag mono-tag" id="receipts-source-pill">SAMPLE &middot; R4</span>
+          <button type="button" class="btn btn-primary" data-goto-tab="today">Upload Receipt in Chat</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid-3 tabular" id="receipts-kpis"></div>
+      <div class="receipt-grid" id="receipts-list"></div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 6: REPORTS — 14 Monthly Finance Report
+         =================================================================== -->
+    <section id="panel-reports" class="tab-panel" role="tabpanel">
+      <div class="section-bar">
+        <div>
+          <h2 class="section-heading">Monthly Finance Report</h2>
+          <p class="card-subtitle">Workflow 14 &middot; Computed month-vs-month table, QuickChart visuals &amp; grounded summary</p>
+        </div>
+        <div class="btn-row">
+          <span class="tag mono-tag" id="reports-source-pill">SAMPLE &middot; R2</span>
+          <button type="button" class="btn btn-primary" id="regen-report-btn">Regenerate Report</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid-4 tabular" id="report-kpis"></div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title" id="report-month-title">Report Summary</h3>
+            <p class="card-subtitle mono" id="report-created-meta"></p>
+          </div>
+          <button type="button" class="btn btn-danger-outline btn-sm" id="delete-report-btn">Delete Report</button>
+        </div>
+        <p id="report-ai-summary" style="margin: 0 0 16px; font-size: 0.94rem; line-height: 1.55;"></p>
+
+        <div class="table-wrap" id="report-compare-table"></div>
+        <div class="chart-grid" id="report-charts"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 7: PROFILE — Role 6, Workflow 11 (ca2-profile)
+         =================================================================== -->
+    <section id="panel-profile" class="tab-panel" role="tabpanel">
+      <div class="section-bar">
+        <div>
+          <h2 class="section-heading">Profile &amp; Goals</h2>
+          <p class="card-subtitle">Role 6 &middot; Workflow 11 (<code>POST /webhook/ca2-profile</code>) &middot; Writes <code>profile</code>, reads <code>meals</code> in code</p>
+        </div>
+        <div class="btn-row">
+          <span class="tag mono-tag" id="profile-conn-pill">LIVE &middot; W11</span>
+          <button type="button" class="btn btn-sm" id="profile-refresh-btn">Refresh</button>
+        </div>
+      </div>
+
+      <div id="profile-banner" class="banner hidden"></div>
+
+      <div class="two-col">
+        <!-- Left: Active Profile + Key-Value Details + Live Progress -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Saved Profile &amp; Today&rsquo;s Progress</h3>
+              <p class="card-subtitle">Single-user demo key &mdash; calories summed in code from today&rsquo;s rows in <code>meals</code></p>
+            </div>
+          </div>
+
+          <form id="profile-load-form" class="btn-row" style="margin-bottom: 14px; align-items: flex-end;">
+            <div class="form-field" style="flex: 1; min-width: 160px;">
+              <label for="profile-id-input">Profile ID (<code>a-z, 0-9, -, _</code>)</label>
+              <input id="profile-id-input" class="input mono" type="text" value="demo"
+                pattern="[a-z0-9_-]{2,30}" placeholder="demo" required />
+            </div>
+            <button type="submit" class="btn btn-primary">Load</button>
+          </form>
+
+          <div id="profile-view-box"></div>
+
+          <details class="inspector" id="profile-json-inspector">
+            <summary>Inspect last Workflow 11 JSON response</summary>
+            <pre id="profile-raw-json">No request sent yet.</pre>
+          </details>
+        </div>
+
+        <!-- Right: Create / Edit / Reset Form -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title" id="profile-form-title">Create or Edit Profile</h3>
+              <p class="card-subtitle">
+                <code>edit</code> and <code>reset</code> return <code>confirm_needed</code> first &mdash; nothing writes until you confirm.
+              </p>
+            </div>
+          </div>
+
+          <form id="profile-crud-form" class="form-grid">
+            <div class="form-field full">
+              <label for="pf-name">Display Name (max 40 chars)</label>
+              <input id="pf-name" class="input" type="text" maxlength="40" placeholder="e.g. Jack" required />
+            </div>
+
+            <div class="form-field">
+              <label for="pf-goal">Daily Calorie Goal (kcal)</label>
+              <input id="pf-goal" class="input tabular" type="number" min="1000" max="4000" step="10"
+                value="2000" required />
+              <span class="field-hint">Validated 1000&ndash;4000 integer (app limit, not medical advice)</span>
+            </div>
+
+            <div class="form-field">
+              <label for="pf-diet">Dietary Preference</label>
+              <select id="pf-diet" class="select">
+                <option value="none">None</option>
+                <option value="halal">Halal</option>
+                <option value="vegetarian">Vegetarian</option>
+                <option value="vegan">Vegan</option>
+              </select>
+            </div>
+
+            <div class="form-field full">
+              <label for="pf-area">Default Singapore Area (max 60 chars)</label>
+              <input id="pf-area" class="input" type="text" maxlength="60" placeholder="e.g. Woodlands, Tampines, Bugis" />
+              <span class="field-hint">Used by Workflow 12 when searching without GPS coordinates.</span>
+            </div>
+
+            <div class="form-field full">
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary" id="pf-submit-btn">Create Profile</button>
+                <button type="button" class="btn btn-danger-outline hidden" id="pf-reset-btn">Reset Profile</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         TAB 8: MAP — Role 6, Workflow 12 (ca2-nearby) + Leaflet + OSM
+         =================================================================== -->
+    <section id="panel-map" class="tab-panel" role="tabpanel">
+      <div class="section-bar">
+        <div>
+          <h2 class="section-heading">Nearby Healthier Food</h2>
+          <p class="card-subtitle">Role 6 &middot; Workflow 12 (<code>POST /webhook/ca2-nearby</code>) &middot; OpenStreetMap Overpass/Nominatim &amp; <code>saved_places</code></p>
+        </div>
+        <div class="btn-row">
+          <span class="tag mono-tag" id="map-conn-pill">LIVE &middot; W12</span>
+          <button type="button" class="btn btn-sm" id="map-refresh-saved-btn">Refresh Saved</button>
+        </div>
+      </div>
+
+      <div class="banner warn">
+        <span>
+          <strong>Tag-based guide only:</strong> Ranking checks OpenStreetMap tags (<code>cuisine</code>, <code>diet:*</code>, <code>amenity</code>) to surface <em>likely healthier</em> venues. Many SG hawker stalls lack tags &mdash; not a nutrition verification.
+        </span>
+      </div>
+
+      <div id="map-banner" class="banner hidden"></div>
+
+      <div class="map-layout">
+        <!-- Left: Search Controls + Interactive Leaflet Map -->
+        <div>
+          <div class="card">
+            <form id="map-search-form" class="form-grid">
+              <div class="form-field">
+                <label for="map-area-input">Singapore Area / MRT (blank = Profile area)</label>
+                <input id="map-area-input" class="input" type="text" maxlength="60"
+                  placeholder="e.g. Woodlands, Jurong East" />
+              </div>
+
+              <div class="form-field">
+                <label for="map-radius-input">Search Radius</label>
+                <select id="map-radius-input" class="select">
+                  <option value="400">400 m (~5 min walk)</option>
+                  <option value="800">800 m (~10 min walk)</option>
+                  <option value="1000" selected>1,000 m (default)</option>
+                  <option value="1500">1,500 m</option>
+                  <option value="2500">2,500 m</option>
+                </select>
+              </div>
+
+              <div class="form-field full">
+                <label>Dietary Filter</label>
+                <div class="seg-group" id="map-diet-pills" role="group" aria-label="Dietary filter">
+                  <button type="button" class="seg-btn active" data-diet="">Profile Default</button>
+                  <button type="button" class="seg-btn" data-diet="none">None</button>
+                  <button type="button" class="seg-btn" data-diet="halal">Halal</button>
+                  <button type="button" class="seg-btn" data-diet="vegetarian">Vegetarian</button>
+                  <button type="button" class="seg-btn" data-diet="vegan">Vegan</button>
+                </div>
+              </div>
+
+              <div class="form-field full">
+                <div class="btn-row">
+                  <button type="submit" class="btn btn-primary" id="map-search-btn">Search Nearby</button>
+                  <button type="button" class="btn" id="map-gps-btn">Use My Location</button>
+                  <button type="button" class="btn btn-sm" id="map-rp-btn">Demo: Woodlands (RP)</button>
+                </div>
+              </div>
+            </form>
+
+            <details class="inspector">
+              <summary>How Workflow 12 scores places in code (no AI)</summary>
+              <div style="margin-top: 8px; color: var(--ink-2); line-height: 1.5;">
+                <code>+2</code> healthier cuisine tag (salad, soup, yong_tau_foo, fish, poke, vegetarian, vegan, vietnamese, sandwich, juice)<br>
+                <code>+2</code> tagged <code>diet:vegetarian</code> or <code>diet:vegan</code> &middot; <code>+0.5</code> food court (variety of stalls)<br>
+                <code>-1</code> fast food outlet &middot; <code>-2</code> less healthy cuisine tag (burger, fried_chicken, pizza, bubble_tea, dessert)
+              </div>
+            </details>
+          </div>
+
+          <div class="card" style="margin-top: 14px;">
+            <div id="nearby-map" aria-label="Singapore nearby food map"></div>
+            <p class="osm-attribution-note" id="map-osm-attribution">
+              &copy; OpenStreetMap contributors &middot; Geocoding via Nominatim (max 1 req/s) &middot; POI query via Overpass
+            </p>
+          </div>
+        </div>
+
+        <!-- Right: Ranked Search Results + Saved Places CRUD -->
+        <div>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Ranked Places (Top 10)</h3>
+                <p class="card-subtitle" id="map-results-meta">Run a search to view distance, OSM tags, and score reasons</p>
+              </div>
+            </div>
+            <div id="map-results-list"></div>
+          </div>
+
+          <div class="card" style="margin-top: 14px;">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title">Saved Favourites</h3>
+                <p class="card-subtitle" id="saved-places-meta">Stored in <code>saved_places</code> (max 30)</p>
+              </div>
+            </div>
+            <div id="saved-places-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <span>C389 CA2 &middot; Team 2 &middot; S1 Meal &amp; Nutrition Logger (made-up data &amp; own photos only)</span>
+    <span>Map data &copy; OpenStreetMap contributors</span>
+  </footer>
+
+  <!-- Floating Black "+" Quick Log Button -->
+  <button type="button" class="fab" id="fab-btn" aria-label="Quick log">+</button>
+
+  <!-- Quick Actions Modal -->
+  <div class="modal-backdrop hidden" id="quick-modal" role="dialog" aria-modal="true" aria-labelledby="quick-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title" id="quick-modal-title">Quick Actions</h3>
+        <button type="button" class="close-btn" data-close-modal="quick-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="quick-actions-list">
+        <button type="button" class="quick-action-item" id="qa-chat">
+          <div>
+            <strong>Upload Meal Photo / Receipt in Chat</strong>
+            <span>Routes through 01 Hub IF node &rarr; 07 Photo Sorter &rarr; Nutrition (A) or Receipt (B)</span>
+          </div>
+          <span>&rarr;</span>
+        </button>
+        <button type="button" class="quick-action-item" id="qa-meal">
+          <div>
+            <strong>Log Meal with Serving Adjustment</strong>
+            <span>Pick local dish, scale serving (0.5&times;&ndash;2&times;), review macros &amp; confirm</span>
+          </div>
+          <span>&rarr;</span>
+        </button>
+        <button type="button" class="quick-action-item" id="qa-map">
+          <div>
+            <strong>Search Healthier Food Nearby</strong>
+            <span>Query OpenStreetMap around your area or GPS coordinates</span>
+          </div>
+          <span>&rarr;</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Log / Edit Meal Modal (Serving Multiplier + Macro Breakdown Preview) -->
+  <div class="modal-backdrop hidden" id="meal-modal" role="dialog" aria-modal="true" aria-labelledby="meal-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title" id="meal-modal-title">Log Meal</h3>
+        <button type="button" class="close-btn" data-close-modal="meal-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="meal-form" class="form-grid">
+        <input type="hidden" id="mf-edit-id" value="" />
+        <div class="form-field full">
+          <label for="mf-item">Food Item (HPB / Singapore Dish)</label>
+          <input id="mf-item" class="input" type="text" list="sg-dishes-list"
+            placeholder="e.g. Steamed Chicken Rice, Yong Tau Foo" required />
+          <datalist id="sg-dishes-list">
+            <option value="Steamed Chicken Rice"></option>
+            <option value="Yong Tau Foo (Soup, 6 pcs)"></option>
+            <option value="Sliced Fish Soup with Rice"></option>
+            <option value="Kaya Butter Toast &amp; Soft-Boiled Eggs"></option>
+            <option value="Thunder Tea Rice (Lei Cha)"></option>
+            <option value="Economy Rice (2 Veg, 1 Steamed Meat)"></option>
+            <option value="Ban Mian (Soup)"></option>
+            <option value="Nasi Lemak (Chicken Wing)"></option>
+            <option value="Kopi O Kosong"></option>
+          </datalist>
+        </div>
+
+        <div class="form-field">
+          <label for="mf-band">Meal Time Band</label>
+          <select id="mf-band" class="select">
+            <option value="breakfast">Breakfast (Morning)</option>
+            <option value="lunch" selected>Lunch (Midday)</option>
+            <option value="dinner">Dinner (Evening)</option>
+            <option value="snack">Snack (Afternoon / Night)</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label for="mf-portion">Base Portion</label>
+          <input id="mf-portion" class="input" type="text" value="1 plate" required />
+        </div>
+
+        <div class="form-field">
+          <label for="mf-base-kcal">Base Calories (kcal)</label>
+          <input id="mf-base-kcal" class="input tabular" type="number" min="0" max="3000" value="580" required />
+        </div>
+
+        <div class="form-field">
+          <label for="mf-price">Price in SGD (optional)</label>
+          <input id="mf-price" class="input tabular" type="number" min="0" step="0.10" placeholder="Leave blank if unknown" />
+        </div>
+
+        <div class="form-field full">
+          <label>Serving Size Multiplier</label>
+          <div class="serving-row" id="mf-serving-pills">
+            <button type="button" class="serving-pill" data-mult="0.5">0.5&times;</button>
+            <button type="button" class="serving-pill active" data-mult="1">1&times;</button>
+            <button type="button" class="serving-pill" data-mult="1.5">1.5&times;</button>
+            <button type="button" class="serving-pill" data-mult="2">2&times;</button>
+          </div>
+          <div class="entry-preview tabular" id="mf-calc-preview" style="margin-top: 10px; margin-bottom: 0;">
+            Adjusted: <strong>580 kcal</strong>
+          </div>
+        </div>
+
+        <div class="form-field full">
+          <div class="btn-row" style="justify-content: flex-end;">
+            <button type="button" class="btn" data-close-modal="meal-modal">Cancel</button>
+            <button type="submit" class="btn btn-primary">Review &amp; Confirm</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Universal 2-Step Confirm-Before-Write Modal -->
+  <div class="modal-backdrop hidden" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title" id="confirm-modal-title">Confirm Action</h3>
+        <button type="button" class="close-btn" id="confirm-cancel-x" aria-label="Close">&times;</button>
+      </div>
+      <p id="confirm-message" style="margin: 0 0 10px; font-size: 0.92rem;"></p>
+      <div id="confirm-details"></div>
+      <div class="btn-row" style="justify-content: flex-end; margin-top: 14px;">
+        <button type="button" class="btn" id="confirm-cancel-btn">Cancel</button>
+        <button type="button" class="btn btn-primary" id="confirm-ok-btn">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rename Saved Place Modal (Workflow 12) -->
+  <div class="modal-backdrop hidden" id="rename-modal" role="dialog" aria-modal="true" aria-labelledby="rename-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title" id="rename-modal-title">Rename Saved Place</h3>
+        <button type="button" class="close-btn" data-close-modal="rename-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="rename-place-form" class="form-grid">
+        <input type="hidden" id="rn-place-id" value="" />
+        <div class="form-field full">
+          <label for="rn-new-name">New Nickname (max 40 characters)</label>
+          <input id="rn-new-name" class="input" type="text" maxlength="40" required />
+          <span class="field-hint">Sends to Workflow 12 to preview the rename before writing.</span>
+        </div>
+        <div class="form-field full">
+          <div class="btn-row" style="justify-content: flex-end;">
+            <button type="button" class="btn" data-close-modal="rename-modal">Cancel</button>
+            <button type="submit" class="btn btn-primary">Preview Rename</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Webhook & Profile Settings Modal (Public URLs only — never API keys) -->
+  <div class="modal-backdrop hidden" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title" id="settings-modal-title">Webhook Connections</h3>
+        <button type="button" class="close-btn" data-close-modal="settings-modal" aria-label="Close">&times;</button>
+      </div>
+      <p class="card-subtitle" style="margin-bottom: 12px;">
+        Public n8n Production Webhook URLs only (never enter API keys or tokens).
+        Ensure each workflow&rsquo;s <code>allowedOrigins</code> matches <code id="current-origin-label"></code>.
+      </p>
+      <form id="settings-form" class="form-grid">
+        <div class="form-field full">
+          <label for="set-profile-id">Active Profile ID</label>
+          <input id="set-profile-id" class="input mono" type="text" pattern="[a-z0-9_-]{2,30}" required />
+        </div>
+        <div class="form-field full">
+          <label for="set-url-profile">11 Profile &amp; Goals Webhook (Role 6)</label>
+          <input id="set-url-profile" class="input mono" type="url" placeholder="https://.../webhook/ca2-profile" />
+        </div>
+        <div class="form-field full">
+          <label for="set-url-nearby">12 Nearby Healthier Food Webhook (Role 6)</label>
+          <input id="set-url-nearby" class="input mono" type="url" placeholder="https://.../webhook/ca2-nearby" />
+        </div>
+        <div class="form-field full">
+          <label for="set-url-meals">08 Meals Diary Webhook (Role 1)</label>
+          <input id="set-url-meals" class="input mono" type="url" placeholder="Blank = Sample data" />
+        </div>
+        <div class="form-field full">
+          <label for="set-url-plan">13 Meal Planner Webhook (Role 1)</label>
+          <input id="set-url-plan" class="input mono" type="url" placeholder="Blank = Sample data" />
+        </div>
+        <div class="form-field full">
+          <label for="set-url-budgets">04 Budgets Webhook (Role 2)</label>
+          <input id="set-url-budgets" class="input mono" type="url" placeholder="Blank = Sample data" />
+        </div>
+        <div class="form-field full">
+          <label for="set-url-receipts">B Receipt Reader Webhook (Role 4)</label>
+          <input id="set-url-receipts" class="input mono" type="url" placeholder="Blank = Sample data" />
+        </div>
+        <div class="form-field full">
+          <label for="set-url-reports">14 Monthly Report Webhook (Role 2)</label>
+          <input id="set-url-reports" class="input mono" type="url" placeholder="Blank = Sample data" />
+        </div>
+        <div class="form-field full">
+          <div class="btn-row" style="justify-content: flex-end;">
+            <button type="button" class="btn" id="settings-reset-btn">Reset Defaults</button>
+            <button type="submit" class="btn btn-primary">Save</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Scripts: Leaflet, Config, App Logic, and Pinned @n8n/chat@1.41.4 -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+
+  <!-- Pinned @n8n/chat@1.41.4 widget (Lesson 12 rule: keep version 1.41.4 & one webhookUrl) -->
+  <script type="module">
+    import { createChat } from "https://cdn.jsdelivr.net/npm/@n8n/chat@1.41.4/dist/chat.bundle.es.js";
+
+    createChat({
+      webhookUrl: "https://agenticflows.tokencraze.org/webhook/a9ee0e49-12c0-4311-81f6-7ae4d1b20d41/chat", // <<< swap to team Hub chat URL when merged
+      target: "#chat",
+      mode: "fullscreen",
+      initialMessages: [
+        "Ask me about your meals, calories, or spending — or attach a food or receipt photo."
+      ],
+      i18n: {
+        en: {
+          title: "Meal & Spending Agent",
+          subtitle: "Team 2 · Food photos, receipts, calories & SGD budgets",
+          footer: "",
+          getStarted: "Start conversation",
+          inputPlaceholder: "Log a meal, ask spending, or upload a photo..."
+        }
+      }
+    });
+  </script>
+</body>
+</html>

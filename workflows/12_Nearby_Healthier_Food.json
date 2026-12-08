@@ -1,0 +1,1308 @@
+{
+  "name": "12 Nearby Healthier Food",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 12 Nearby Healthier Food  (Role 6: Profile & nearby food)\n**Built by:** Jack (Chen Zexin) · Team 2 · S1 Meal & Nutrition Logger\n\n**What it does:** finds food places near a point with OpenStreetMap, filters them by dietary preference and ranks likely healthier ones first, in code (no AI). Also saves, lists, renames and removes favourite places.\n\n**Called by:** the web page Map tab, POST to the webhook. Not a Hub tool.\n\n**Input (JSON body):** action (search / save / list / rename / remove), profile_id.\nsearch: lat + lon, or area, or nothing (uses the profile's area); optional radius_m (200 to 3000, default 1000) and diet.\nsave: osm_ref, name, lat, lon, cuisine (copy them from a search result).\nrename: place_id, new_name. remove: place_id. Rename and remove need confirm: true on the second call.\n\n**Output:** JSON. search gives up to 10 places with distance, score and the reasons for the score, plus the OSM attribution the page must show.\n\n**Tabs:** writes `saved_places` (role 6). Reads `profile`.",
+        "height": 470,
+        "width": 640,
+        "color": 4
+      },
+      "id": "b31dd7de-a262-4aa0-95cf-efd6af309054",
+      "name": "Note 41b18af4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -224,
+        -420
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Before the first run\n1. Add a tab **saved_places** with row 1 headers:\nplace_id · profile_id · osm_ref · name · custom_name · cuisine · lat · lon · saved_at\n2. Put your school email in the User-Agent of both HTTP nodes. Nominatim requires an app-specific User-Agent and allows at most 1 request a second for the whole app.\n3. The ranking only reads OSM tags. Say so in the demo and the report: it is a rough guide, not a nutrition check.\n4. Show \"© OpenStreetMap contributors\" on the map.\n5. Change the webhook allowed origin to the team page address.",
+        "height": 360,
+        "width": 560,
+        "color": 6
+      },
+      "id": "eedaa145-09e4-49be-8977-6d1ef3709c78",
+      "name": "Note 9cfa8487",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        896,
+        -420
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ca2-nearby",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "http://localhost:8080"
+        }
+      },
+      "id": "37b41b68-11f2-4adc-acb3-de84e5878a97",
+      "name": "Map Request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        400
+      ],
+      "webhookId": "53760042-21ba-4cfd-bac7-6aa48c248049",
+      "notes": "Allowed origin is http://localhost:8080 for local testing. Change it to the exact address of the team page before the demo. Never use *."
+    },
+    {
+      "parameters": {
+        "jsCode": "// 12 Nearby Healthier Food: check the request from the web page.\nconst body = $input.first().json.body || {};\n\nconst ACTIONS = ['search', 'save', 'list', 'rename', 'remove'];\nconst DIETS = ['none', 'vegetarian', 'vegan', 'halal'];\n// Rough box around Singapore, so a typo in lat/lon is refused rather than searched.\nconst SG = { latMin: 1.15, latMax: 1.48, lonMin: 103.6, lonMax: 104.1 };\n\nconst has = (k) => body[k] !== undefined && body[k] !== null && String(body[k]).trim() !== '';\nconst action = String(body.action || '').trim().toLowerCase();\nconst profile_id = String(body.profile_id || '').trim().toLowerCase();\nconst confirm = body.confirm === true || String(body.confirm).toLowerCase() === 'true';\n\nconst errors = [];\nif (!ACTIONS.includes(action)) errors.push(`action must be one of: ${ACTIONS.join(', ')}.`);\nif (!/^[a-z0-9_-]{2,30}$/.test(profile_id)) errors.push('profile_id must be 2 to 30 letters, digits, - or _.');\n\nconst out = { action, profile_id, confirm };\n\nconst readLatLon = () => {\n  const lat = Number(body.lat);\n  const lon = Number(body.lon);\n  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < SG.latMin || lat > SG.latMax || lon < SG.lonMin || lon > SG.lonMax) {\n    errors.push('lat and lon must be numbers inside Singapore.');\n    return null;\n  }\n  return { lat, lon };\n};\n\nif (action === 'search') {\n  if (has('lat') || has('lon')) {\n    const p = readLatLon();\n    if (p) { out.lat = p.lat; out.lon = p.lon; }\n  }\n  if (has('area')) {\n    const v = String(body.area).trim();\n    if (v.length > 60) errors.push('area must be 60 characters or fewer.');\n    else out.area = v;\n  }\n  out.radius_m = 1000;\n  if (has('radius_m')) {\n    const r = Number(body.radius_m);\n    if (!Number.isInteger(r) || r < 200 || r > 3000) errors.push('radius_m must be a whole number from 200 to 3000.');\n    else out.radius_m = r;\n  }\n  if (has('diet')) {\n    const d = String(body.diet).trim().toLowerCase();\n    if (!DIETS.includes(d)) errors.push(`diet must be one of: ${DIETS.join(', ')}.`);\n    else out.diet = d;\n  }\n}\n\nif (action === 'save') {\n  const ref = String(body.osm_ref || '').trim();\n  if (!/^(node|way|relation)\\/\\d+$/.test(ref)) errors.push('osm_ref must look like node/123 (take it from a search result).');\n  else out.osm_ref = ref;\n  const name = String(body.name || '').trim();\n  if (name === '' || name.length > 80) errors.push('name is needed, 80 characters or fewer.');\n  else out.name = name;\n  const p = readLatLon();\n  if (p) { out.lat = p.lat; out.lon = p.lon; }\n  out.cuisine = String(body.cuisine || '').trim().slice(0, 60);\n}\n\nif (action === 'rename' || action === 'remove') {\n  const pid = String(body.place_id || '').trim();\n  if (pid === '' || pid.length > 80) errors.push('place_id is needed (take it from list).');\n  else out.place_id = pid;\n}\nif (action === 'rename') {\n  const nn = String(body.new_name || '').trim();\n  if (nn === '' || nn.length > 40) errors.push('new_name is needed, 40 characters or fewer.');\n  else out.new_name = nn;\n}\n\nout.valid = errors.length === 0;\nout.reason = errors.join(' ');\nout.route = action === 'search' ? 'search' : 'places';\nout.now_iso = new Date().toISOString();\nreturn [{ json: out }];\n"
+      },
+      "id": "f76d7a1f-93b8-4809-9091-e437d45dbb0c",
+      "name": "Check the Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e4791eef-137b-4925-aa52-ac8ba9614044",
+              "leftValue": "={{ $json.valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4fbbb6cd-941f-41d3-894a-98b9b232f528",
+      "name": "Request OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'rejected', reason: $json.reason }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "d6727a31-6de4-423b-990d-9f0b040c4f1f",
+      "name": "Send Refusal",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d0efd57d-5550-4a02-913e-aca00fb23c67",
+              "leftValue": "={{ $json.route }}",
+              "rightValue": "search",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "df920fa7-a19f-4710-834f-717de7c4c61e",
+      "name": "Search or Saved Places?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'error', reason: 'Could not reach the spreadsheet. Nothing was changed. Please try again.' }) }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "dbad5b4e-ccf8-4852-b5ac-bcbfa59c1db9",
+      "name": "Send Service Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1344,
+        1150
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: 'error', reason: 'The map service did not answer. Nothing was saved. Please try again in a minute.' }) }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "4ea220f4-fc6c-4586-a0a1-76f10b684f82",
+      "name": "Send Map Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "159egyhDMPiOEdGePnvek7uNcsmcENBOHiE09Pw6a07A",
+          "mode": "list",
+          "cachedResultName": "C389 lesson 10 chen zexin ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/159egyhDMPiOEdGePnvek7uNcsmcENBOHiE09Pw6a07A/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "profile",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "d33e79f9-b07f-491b-892f-de4b3f9fb1a8",
+      "name": "Read the profile Tab",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        896,
+        200
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "fELnc9UdsU10BLYk",
+          "name": "Google Sheets kingdod26@gmail.com"
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 12 Nearby Healthier Food: work out where to search and which diet filter to use.\n// Request values win; otherwise the profile's area and dietary_pref are used.\nconst req = $('Check the Request').first().json;\nconst rows = $input.all().map((i) => i.json).filter((r) => r && r.profile_id !== undefined);\nconst profile = rows.find((r) => String(r.profile_id).trim().toLowerCase() === req.profile_id) || null;\n\nconst diet = req.diet || (profile && String(profile.dietary_pref || '').trim().toLowerCase()) || 'none';\nconst base = { diet: ['none', 'vegetarian', 'vegan', 'halal'].includes(diet) ? diet : 'none', radius_m: req.radius_m };\n\nif (req.lat !== undefined && req.lon !== undefined) {\n  return [{ json: { ...base, op: 'ready', lat: req.lat, lon: req.lon, label: 'your location' } }];\n}\nconst area = req.area || (profile && String(profile.area || '').trim()) || '';\nif (area === '') {\n  return [{ json: { op: 'reject', response: { status: 'rejected', reason: 'No location: allow location on the page, type an area, or set an area in your profile.' } } }];\n}\nreturn [{ json: { ...base, op: 'geocode', area } }];\n"
+      },
+      "id": "3d74c5eb-bd48-4dcc-aae5-cfe69e512c56",
+      "name": "Work Out the Location",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "6d90a1d5-43ef-446a-bcac-fb7ed04e480d",
+                    "leftValue": "={{ $json.op }}",
+                    "rightValue": "ready",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "ready"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "0eb870b7-8751-4d37-8ea7-a6350d115c1b",
+                    "leftValue": "={{ $json.op }}",
+                    "rightValue": "geocode",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "geocode"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "65735db9-27df-4484-a093-854ab32c1b7f",
+                    "leftValue": "={{ $json.op }}",
+                    "rightValue": "reject",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "reject"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d017ef1e-5d6d-42f3-a20d-d531dc85a679",
+      "name": "Have a Location?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1344,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://nominatim.openstreetmap.org/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.area }}, Singapore"
+            },
+            {
+              "name": "format",
+              "value": "jsonv2"
+            },
+            {
+              "name": "limit",
+              "value": "1"
+            },
+            {
+              "name": "countrycodes",
+              "value": "sg"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "C389-Team2-MealLogger/1.0 (Republic Polytechnic student project; contact: [YOUR SCHOOL EMAIL])"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "13078f21-b3fd-41a7-84f9-1f05332dee22",
+      "name": "Find the Area (Nominatim)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1568,
+        120
+      ],
+      "onError": "continueErrorOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// 12 Nearby Healthier Food: read the one Nominatim result (or none).\nconst loc = $('Work Out the Location').first().json;\nconst hit = $input.all().map((i) => i.json).find((r) => r && r.lat !== undefined && r.lon !== undefined);\n\nif (!hit) {\n  return [{ json: { op: 'reject', response: { status: 'rejected', reason: `Could not find \"${loc.area}\" in Singapore. Try a nearby MRT station or a postal code.` } } }];\n}\nreturn [{ json: { op: 'ready', diet: loc.diet, radius_m: loc.radius_m, lat: Number(hit.lat), lon: Number(hit.lon), label: hit.display_name || loc.area } }];\n"
+      },
+      "id": "d648ee67-2575-4d5b-b21c-327372bb14b0",
+      "name": "Read the Geocode",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "17132dba-5666-446d-abef-e4bba84a21a8",
+              "leftValue": "={{ $json.op }}",
+              "rightValue": "ready",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a9a79020-16aa-4cd4-ad6c-9f681535791b",
+      "name": "Area Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2016,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// 12 Nearby Healthier Food: build the Overpass query for food places around one point.\nconst p = $input.first().json;\nif (p.op === 'reject') return [{ json: p }];\n\nconst query = `[out:json][timeout:20];\nnwr[\"amenity\"~\"^(restaurant|cafe|fast_food|food_court)$\"](around:${p.radius_m},${p.lat},${p.lon});\nout center 100;`;\n\nreturn [{ json: { op: 'ready', diet: p.diet, radius_m: p.radius_m, lat: p.lat, lon: p.lon, label: p.label, query } }];\n"
+      },
+      "id": "ffa37e0e-17ce-4e67-bffc-2698b6e00c97",
+      "name": "Build the Map Search",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://overpass-api.de/api/interpreter",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "C389-Team2-MealLogger/1.0 (Republic Polytechnic student project; contact: [YOUR SCHOOL EMAIL])"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "data",
+              "value": "={{ $json.query }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 25000
+        }
+      },
+      "id": "5458502f-ce4b-45b0-a6ac-4918fc9fb0bd",
+      "name": "Search OpenStreetMap (Overpass)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2464,
+        300
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 12 Nearby Healthier Food: filter by diet and rank \"likely healthier\" in code (no AI).\n// The score only uses OpenStreetMap tags, so it is a rough guide, never a nutrition claim.\nconst ctx = $('Build the Map Search').first().json;\nconst resp = $input.first().json;\nconst elements = Array.isArray(resp.elements) ? resp.elements : null;\n\nif (!elements) {\n  return [{ json: { status: 'error', reason: 'The map service sent back something unreadable. Try again in a minute.' } }];\n}\n\nconst HEALTHIER = ['salad', 'vegetarian', 'vegan', 'healthy', 'juice', 'smoothie', 'poke', 'soup', 'yong_tau_foo', 'fish', 'sandwich', 'vietnamese'];\nconst LESS = ['burger', 'fried_chicken', 'chicken_wings', 'pizza', 'donut', 'ice_cream', 'dessert', 'bubble_tea', 'waffle', 'cake', 'fries'];\nconst yes = (v) => ['yes', 'only'].includes(String(v || '').toLowerCase());\n\nconst toRad = (d) => (d * Math.PI) / 180;\nconst distance = (a, b, c, d) => {\n  const R = 6371000;\n  const x = Math.sin(toRad(c - a) / 2) ** 2 + Math.cos(toRad(a)) * Math.cos(toRad(c)) * Math.sin(toRad(d - b) / 2) ** 2;\n  return Math.round(2 * R * Math.asin(Math.sqrt(x)));\n};\n\nconst passesDiet = (t, cuisines) => {\n  if (ctx.diet === 'vegetarian') return yes(t['diet:vegetarian']) || yes(t['diet:vegan']) || cuisines.includes('vegetarian') || cuisines.includes('vegan');\n  if (ctx.diet === 'vegan') return yes(t['diet:vegan']) || cuisines.includes('vegan');\n  if (ctx.diet === 'halal') return yes(t['diet:halal']);\n  return true;\n};\n\nconst seen = new Set();\nconst all = [];\nfor (const el of elements) {\n  const t = el.tags || {};\n  const name = String(t.name || t['name:en'] || '').trim();\n  const lat = el.lat ?? el.center?.lat;\n  const lon = el.lon ?? el.center?.lon;\n  if (!name || lat === undefined || lon === undefined) continue;\n  const ref = `${el.type}/${el.id}`;\n  if (seen.has(ref)) continue;\n  seen.add(ref);\n\n  const cuisines = String(t.cuisine || '').toLowerCase().split(';').map((s) => s.trim()).filter(Boolean);\n  let score = 0;\n  const why = [];\n  for (const c of cuisines) {\n    if (HEALTHIER.some((h) => c.includes(h))) { score += 2; why.push(`cuisine: ${c}`); }\n    if (LESS.some((h) => c.includes(h))) { score -= 2; why.push(`less healthy cuisine: ${c}`); }\n  }\n  if (yes(t['diet:vegetarian']) || yes(t['diet:vegan'])) { score += 2; why.push('tagged vegetarian or vegan'); }\n  if (t.amenity === 'fast_food') { score -= 1; why.push('fast food outlet'); }\n  if (t.amenity === 'food_court') { score += 0.5; why.push('food court: many stalls to choose from'); }\n  if (why.length === 0) why.push('no health information in the map data');\n\n  all.push({\n    osm_ref: ref,\n    name,\n    amenity: t.amenity || '',\n    cuisine: cuisines.join(', '),\n    halal: yes(t['diet:halal']),\n    lat: Number(lat),\n    lon: Number(lon),\n    distance_m: distance(ctx.lat, ctx.lon, Number(lat), Number(lon)),\n    score,\n    why,\n    diet_ok: passesDiet(t, cuisines),\n    osm_url: `https://www.openstreetmap.org/${ref}`\n  });\n}\n\nconst kept = all.filter((p) => p.diet_ok);\nkept.sort((a, b) => b.score - a.score || a.distance_m - b.distance_m);\nconst places = kept.slice(0, 10).map(({ diet_ok, ...p }) => p);\n\nconst base = {\n  centre: { lat: ctx.lat, lon: ctx.lon, label: ctx.label },\n  radius_m: ctx.radius_m,\n  diet: ctx.diet,\n  counts: { found: all.length, after_diet_filter: kept.length, shown: places.length },\n  note: 'Ranking uses OpenStreetMap tags only (cuisine, diet tags, type of place). It is a rough guide, not a nutrition check, and many places have no tags.',\n  attribution: '© OpenStreetMap contributors'\n};\n\nif (all.length === 0) {\n  return [{ json: { status: 'no_results', message: `No named food places found within ${ctx.radius_m} m. Try a bigger radius.`, ...base, places: [] } }];\n}\nif (places.length === 0) {\n  return [{ json: { status: 'no_results', message: `Found ${all.length} food places, but none are tagged as ${ctx.diet} in the map data.`, ...base, places: [] } }];\n}\nreturn [{ json: { status: 'ok', ...base, places } }];\n"
+      },
+      "id": "0bd010b0-fa3a-4c46-8e15-8ec917be64cb",
+      "name": "Rank and Filter Places",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2688,
+        300
+      ],
+      "notes": "Diet filter and score are rules in code over OSM tags. The reasons for each score go back to the page, so the user can see why a place is ranked high."
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "f4638e1f-fdcf-4029-b76f-9e0564347df2",
+      "name": "Send the Places",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2912,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.response) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "4a423aa4-1f2b-42fd-a753-171ac6f9d407",
+      "name": "Send the Reply",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2240,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "159egyhDMPiOEdGePnvek7uNcsmcENBOHiE09Pw6a07A",
+          "mode": "list",
+          "cachedResultName": "C389 lesson 10 chen zexin ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/159egyhDMPiOEdGePnvek7uNcsmcENBOHiE09Pw6a07A/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "saved_places",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "79da576b-2bdd-4c25-b8c8-99d33b3659cf",
+      "name": "Read the saved_places Tab",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        896,
+        800
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "fELnc9UdsU10BLYk",
+          "name": "Google Sheets kingdod26@gmail.com"
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 12 Nearby Healthier Food: save, list, rename or remove a favourite place.\n// op is one of: append, update, delete, list, preview, reject.\nconst req = $('Check the Request').first().json;\nconst MAX_PLACES = 30;\nconst rows = $input.all()\n  .map((i) => i.json)\n  .filter((r) => r && r.place_id !== undefined && String(r.place_id).trim() !== '');\nconst mine = rows.filter((r) => String(r.profile_id).trim().toLowerCase() === req.profile_id);\nconst COLS = ['place_id', 'profile_id', 'osm_ref', 'name', 'custom_name', 'cuisine', 'lat', 'lon', 'saved_at'];\nconst clean = (r) => {\n  const o = {};\n  for (const c of COLS) o[c] = r[c] === undefined ? '' : r[c];\n  o.display_name = o.custom_name || o.name;\n  return o;\n};\nconst reject = (reason) => ({ op: 'reject', response: { status: 'rejected', reason } });\n\nlet out;\nif (req.action === 'list') {\n  out = { op: 'list', response: { status: 'ok', count: mine.length, places: mine.map(clean) } };\n} else if (req.action === 'save') {\n  const place_id = `${req.profile_id}_${req.osm_ref.replace('/', '-')}`;\n  if (mine.some((r) => r.place_id === place_id)) {\n    out = reject(`${req.name} is already in your saved places.`);\n  } else if (mine.length >= MAX_PLACES) {\n    out = reject(`You already have ${MAX_PLACES} saved places. Remove one first.`);\n  } else {\n    const row = { place_id, profile_id: req.profile_id, osm_ref: req.osm_ref, name: req.name, custom_name: '', cuisine: req.cuisine, lat: req.lat, lon: req.lon, saved_at: req.now_iso };\n    out = { op: 'append', row, response: { status: 'saved', place: row } };\n  }\n} else {\n  const current = mine.find((r) => r.place_id === req.place_id);\n  if (!current) {\n    out = reject(`No saved place ${req.place_id} for ${req.profile_id}. Use list to see your places.`);\n  } else if (req.action === 'rename') {\n    const before = clean(current);\n    if (before.display_name === req.new_name) {\n      out = reject('That is already the name of this place.');\n    } else if (!req.confirm) {\n      out = { op: 'preview', response: { status: 'confirm_needed', message: `Rename \"${before.display_name}\" to \"${req.new_name}\"? Send again with confirm: true to save it.`, entry: before } };\n    } else {\n      out = { op: 'update', row: { place_id: before.place_id, custom_name: req.new_name }, response: { status: 'renamed', place: { ...before, custom_name: req.new_name, display_name: req.new_name } } };\n    }\n  } else if (req.action === 'remove') {\n    const before = clean(current);\n    if (!req.confirm) {\n      out = { op: 'preview', response: { status: 'confirm_needed', message: `Remove \"${before.display_name}\" from your saved places? Send again with confirm: true to remove it.`, entry: before } };\n    } else {\n      out = { op: 'delete', row_number: current.row_number, response: { status: 'removed', place: before } };\n    }\n  }\n}\nreturn [{ json: out }];\n"
+      },
+      "id": "2b8f6091-8731-45f8-a8cf-e63ec9173a3d",
+      "name": "Decide the Place Action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        800
+      ],
+      "notes": "Rename and remove never write on the first call: they send the entry back with status confirm_needed. Only a second call with confirm: true writes."
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "6f640a36-30e6-48e9-8a5e-c37784f38c36",
+                    "leftValue": "={{ $json.op }}",
+                    "rightValue": "append",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "append"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "ad0766cc-eb05-4f91-9f44-a04ade0458e8",
+                    "leftValue": "={{ $json.op }}",
+                    "rightValue": "update",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "update"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "0ef91196-e919-49c2-862b-e39eb20394e7",
+                    "leftValue": "={{ $json.op }}",
+                    "rightValue": "delete",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "delete"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "15bee386-9d57-4a50-9f06-802c9b3be0d4",
+                    "leftValue": "={{ $json.op }}",
+                    "rightValue": "list",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "list"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "5ff32d1e-323b-4ab2-90be-3513b358048b",
+                    "leftValue": "={{ $json.op }}",
+                    "rightValue": "preview",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "preview"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "1f02b9ac-ac61-40f1-955b-c02b3a7373d6",
+                    "leftValue": "={{ $json.op }}",
+                    "rightValue": "reject",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "reject"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f0a7379e-7dea-4109-b09a-8798c8080d24",
+      "name": "Which Operation?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1344,
+        780
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "159egyhDMPiOEdGePnvek7uNcsmcENBOHiE09Pw6a07A",
+          "mode": "list",
+          "cachedResultName": "C389 lesson 10 chen zexin ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/159egyhDMPiOEdGePnvek7uNcsmcENBOHiE09Pw6a07A/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "saved_places",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "place_id": "={{ $json.row.place_id }}",
+            "profile_id": "={{ $json.row.profile_id }}",
+            "osm_ref": "={{ $json.row.osm_ref }}",
+            "name": "={{ $json.row.name }}",
+            "custom_name": "={{ $json.row.custom_name }}",
+            "cuisine": "={{ $json.row.cuisine }}",
+            "lat": "={{ $json.row.lat }}",
+            "lon": "={{ $json.row.lon }}",
+            "saved_at": "={{ $json.row.saved_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "place_id",
+              "displayName": "place_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "profile_id",
+              "displayName": "profile_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "osm_ref",
+              "displayName": "osm_ref",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "custom_name",
+              "displayName": "custom_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "cuisine",
+              "displayName": "cuisine",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lat",
+              "displayName": "lat",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lon",
+              "displayName": "lon",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "saved_at",
+              "displayName": "saved_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "f6150dc0-f12d-49ad-864d-e2f6bdc15bd6",
+      "name": "Add to saved_places",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1568,
+        600
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "fELnc9UdsU10BLYk",
+          "name": "Google Sheets kingdod26@gmail.com"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "159egyhDMPiOEdGePnvek7uNcsmcENBOHiE09Pw6a07A",
+          "mode": "list",
+          "cachedResultName": "C389 lesson 10 chen zexin ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/159egyhDMPiOEdGePnvek7uNcsmcENBOHiE09Pw6a07A/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "saved_places",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "place_id": "={{ $json.row.place_id }}",
+            "custom_name": "={{ $json.row.custom_name }}"
+          },
+          "matchingColumns": [
+            "place_id"
+          ],
+          "schema": [
+            {
+              "id": "place_id",
+              "displayName": "place_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "custom_name",
+              "displayName": "custom_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "c87c3292-944a-4456-9ae3-911b58228e75",
+      "name": "Rename in saved_places",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1568,
+        780
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "fELnc9UdsU10BLYk",
+          "name": "Google Sheets kingdod26@gmail.com"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "documentId": {
+          "__rl": true,
+          "value": "159egyhDMPiOEdGePnvek7uNcsmcENBOHiE09Pw6a07A",
+          "mode": "list",
+          "cachedResultName": "C389 lesson 10 chen zexin ",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/159egyhDMPiOEdGePnvek7uNcsmcENBOHiE09Pw6a07A/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "saved_places",
+          "mode": "name"
+        },
+        "startIndex": "={{ $json.row_number }}",
+        "numberToDelete": 1
+      },
+      "id": "cbce6aa2-1a0d-4dc4-8316-bfb8cd0b0f01",
+      "name": "Delete the saved_places Row",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1568,
+        960
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "fELnc9UdsU10BLYk",
+          "name": "Google Sheets kingdod26@gmail.com"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "notes": "Deletes exactly one row: the row_number read from the sheet a moment ago. Runs only after the user confirmed."
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($('Decide the Place Action').first().json.response) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "da96eaa1-1e1f-41b4-8164-8e34d6c662e0",
+      "name": "Send the Place Result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2016,
+        800
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Map Request": {
+      "main": [
+        [
+          {
+            "node": "Check the Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the Request": {
+      "main": [
+        [
+          {
+            "node": "Request OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request OK?": {
+      "main": [
+        [
+          {
+            "node": "Search or Saved Places?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Refusal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search or Saved Places?": {
+      "main": [
+        [
+          {
+            "node": "Read the profile Tab",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Read the saved_places Tab",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the profile Tab": {
+      "main": [
+        [
+          {
+            "node": "Work Out the Location",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Service Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Work Out the Location": {
+      "main": [
+        [
+          {
+            "node": "Have a Location?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Have a Location?": {
+      "main": [
+        [
+          {
+            "node": "Build the Map Search",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Find the Area (Nominatim)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send the Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find the Area (Nominatim)": {
+      "main": [
+        [
+          {
+            "node": "Read the Geocode",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Map Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the Geocode": {
+      "main": [
+        [
+          {
+            "node": "Area Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Area Found?": {
+      "main": [
+        [
+          {
+            "node": "Build the Map Search",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send the Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build the Map Search": {
+      "main": [
+        [
+          {
+            "node": "Search OpenStreetMap (Overpass)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search OpenStreetMap (Overpass)": {
+      "main": [
+        [
+          {
+            "node": "Rank and Filter Places",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Map Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rank and Filter Places": {
+      "main": [
+        [
+          {
+            "node": "Send the Places",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the saved_places Tab": {
+      "main": [
+        [
+          {
+            "node": "Decide the Place Action",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Service Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decide the Place Action": {
+      "main": [
+        [
+          {
+            "node": "Which Operation?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Which Operation?": {
+      "main": [
+        [
+          {
+            "node": "Add to saved_places",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rename in saved_places",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Delete the saved_places Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send the Place Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send the Place Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send the Place Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add to saved_places": {
+      "main": [
+        [
+          {
+            "node": "Send the Place Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Service Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rename in saved_places": {
+      "main": [
+        [
+          {
+            "node": "Send the Place Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Service Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete the saved_places Row": {
+      "main": [
+        [
+          {
+            "node": "Send the Place Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Service Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}
