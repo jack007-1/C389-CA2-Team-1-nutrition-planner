@@ -1,0 +1,502 @@
+{
+  "name": "Image_logger",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "image_data_url"
+            },
+            {
+              "name": "user_text"
+            },
+            {
+              "name": "today"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        352,
+        944
+      ],
+      "id": "217f5700-c5ed-4b85-8ed6-899c9b4c8437",
+      "name": "When Called by the Hub"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Builds the vision request. Same pattern as Receipt Capture, but the image\n// arrives from the Hub as a data URL instead of a Telegram download.\nconst inp = $input.first().json;\nconst image = String(inp.image_data_url || '');\nconst userText = String(inp.user_text || '').trim();\nconst today = String(inp.today || '');\n\nif (!image.startsWith('data:image/')) {\n  return [{ json: { hasImage: false, reason: 'No image was attached to this message. Ask the user to send the photo again.' } }];\n}\n\nconst instructions = `You read one photo for a personal expense tracker in Singapore. Today is ${today}.\nThe user wrote: \"${userText || '(nothing)'}\"\n\nReturn ONLY one JSON object, no markdown, with exactly these keys:\n- doc_type: \"receipt\" if it is a receipt, bill or invoice showing what was paid, or a photo of ONE item with its price tag or label; \"menu\" only if it lists several items to choose from; otherwise \"other\".\n- merchant: the shop or restaurant name printed on the image. If none is printed, the place the user named. Otherwise null. Never guess.\n- printed_date: the transaction date printed on the image as YYYY-MM-DD, or null. Never guess.\n- user_date: the date the user stated, resolved against today as YYYY-MM-DD (today, yesterday, last Friday count), or null if the user gave none.\n- currency: the currency shown, as an ISO code such as SGD. Use SGD if a $ amount has no other currency marked.\n- total: receipts only, the final total amount printed on the image, exactly as printed. For a single item with a price tag, the price on the tag. NEVER calculate, add up or estimate a total yourself, and never apply GST or service charge yourself. If no final total is printed, return null. Always null for a menu.\n- user_total: the total amount the user stated in their message, as a number, or null if they gave none. Never calculate it.\n- items: receipts: the main items bought, up to 5. Menus: ONLY the items the user says they ordered, matched to the menu. Each item is {\"name\": string, \"qty\": number, \"unit_price\": number or null}. For a menu, unit_price is the price printed next to that item, or null if you cannot find it. Do not add prices up.\n- visible_items: every food or drink on the image that has a printed price, up to 15, each as {\"name\": string, \"price\": number or null}. Fill this for menus and price lists even if the user named nothing.\n- category: one of food, transport, groceries, entertainment, education, health, utilities, other. food: meals, cafe, hawker, drinks, restaurant menus. groceries: NTUC, FairPrice, Giant, Cold Storage, Sheng Siong, supermarket. health: clinic, pharmacy, Guardian, Watsons. Use other if nothing fits.`;\n\nconst body = {\n  model: 'gpt-6-luna',\n  messages: [{ role: 'user', content: [\n    { type: 'text', text: instructions },\n    { type: 'image_url', image_url: { url: image, detail: 'high' } }\n    ]}],\n    response_format: { type: 'json_object' },\n    max_tokens: 4000,\n    reasoning_effort: 'low'\n};\n\nreturn [{ json: { hasImage: true, user_text: userText, today, requestBody: JSON.stringify(body) } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        608,
+        944
+      ],
+      "id": "1e15933a-d222-4b67-a3b2-1acbd27021d1",
+      "name": "Prepare Vision Request"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "38196ff1-ee4d-4be1-9189-eba9140894c6",
+              "leftValue": "={{ $json.hasImage }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        832,
+        944
+      ],
+      "id": "4c2f56fb-4787-49f6-9155-027dd79bc73a",
+      "name": "Image Attached?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://agenticflows.tokencraze.org/llm/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.requestBody }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1040,
+        848
+      ],
+      "id": "a6a68532-a7bc-4d4a-ab8a-71b7e8b8bed8",
+      "name": "Read the Image",
+      "credentials": {
+        "openAiApi": {
+          "id": "ITp6MjMrsra0joCc",
+          "name": "OpenAI (25052694)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turns the vision answer into one transactions row, with the same rules as the Logger:\n// date, amount, merchant and note are all required, and txn_id = date_amount_slug(merchant).\n// All arithmetic happens here, never in a model.\nconst content = String($json.choices?.[0]?.message?.content || '');\nconst match = content.match(/\\{[\\s\\S]*\\}/);\nlet x = {};\ntry { x = match ? JSON.parse(match[0]) : {}; } catch (e) { x = {}; }\n\nconst isBlank = v => v == null || String(v).trim() === '' || String(v).toLowerCase() === 'null';\nconst isDate = v => /^\\d{4}-\\d{2}-\\d{2}$/.test(String(v || ''));\nconst num = v => { const n = Number(String(v ?? '').replace(/[^0-9.\\-]/g, '')); return Number.isFinite(n) ? n : NaN; };\nfunction slug(text) {\n  return String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');\n}\nconst reject = reason => [{ json: { valid: false, reason } }];\n\nconst docType = String(x.doc_type || 'other').toLowerCase();\nif (!match) return reject('The photo could not be read. Ask the user for a clearer photo.');\nif (docType !== 'receipt' && docType !== 'menu') return reject('The photo does not look like a receipt or a menu.');\n\nconst currency = String(x.currency || 'SGD').toUpperCase();\nif (currency !== 'SGD') return reject('The amount is in ' + currency + '. Only SGD can be logged; ask the user for the SGD amount and log it as text instead.');\n\nconst items = Array.isArray(x.items) ? x.items : [];\nconst missing = [];\nlet amount = NaN;\nlet note = '';\n\nif (docType === 'receipt') {\n  amount = num(x.total);                                      // printed total only\n  if (!(amount > 0)) amount = num(x.user_total);       // else the amount the user gave  // else the amount the user gave\n  note = items.map(i => i && i.name).filter(Boolean).join(', ');\n} else {\n  // Menu: the user must say what they ordered; the price comes from the menu.\n  if (items.length === 0) {\n      const seen = Array.isArray(x.visible_items) ? x.visible_items.filter(i => i && i.name) : [];\n  if (seen.length === 0) return reject('This is a menu. Ask the user which items they ordered (and how many).');\n      const list = seen.map((i, n) => {\n        const p = num(i.price);\n        return `${n + 1}. ${i.name} ${Number.isFinite(p) ? '$' + p.toFixed(2) : '(price unclear)'}`;\n      }).join('\\n');\n      return reject('CONFIRM_ITEMS. Items seen on the photo:\\n' + list + '\\nShow this list to the user and ask which items (and how many) they bought.');\n    }\n  const noPrice = items.filter(i => !Number.isFinite(num(i && i.unit_price)) || num(i.unit_price) <= 0).map(i => i && i.name);\n  if (noPrice.length) return reject('Could not find a menu price for: ' + noPrice.join(', ') + '. Ask the user for the price or a clearer photo.');\n  amount = items.reduce((s, i) => s + num(i.unit_price) * (num(i.qty) > 0 ? num(i.qty) : 1), 0);\n  note = items.map(i => (num(i.qty) > 1 ? num(i.qty) + 'x ' : '') + i.name).join(', ') + ' (menu price)';\n}\n\nconst date = isDate(x.printed_date) ? x.printed_date : (isDate(x.user_date) ? x.user_date : '');\nconst amountOk = Number.isFinite(amount) && amount > 0;\nif (!date) missing.push(docType === 'menu' ? 'date (a menu has none, so ask when they ate)' : 'date');\nif (!amountOk) missing.push(docType === 'receipt' ? 'total amount (no total is printed on the receipt; ask the user what they paid)' : 'amount');\nif (isBlank(x.merchant)) missing.push('place (merchant)');\nif (isBlank(note)) missing.push('item (note)');\nif (missing.length) return reject('Missing or unreadable: ' + missing.join(', ') + '. Ask the user for it. The photo is already saved, so do not ask them to resend it.');\n\nconst cats = ['food','transport','groceries','entertainment','education','health','utilities','other'];\nconst category = cats.includes(String(x.category)) ? String(x.category) : 'other';\nconst amountText = amount.toFixed(2);\nconst merchant = String(x.merchant).trim();\n\nreturn [{ json: {\n  valid: true,\n  reason: '',\n  doc_type: docType,\n  txn_id: date + '_' + amountText + '_' + slug(merchant),\n  date,\n  amount: amountText,\n  currency: 'SGD',\n  category,\n  merchant,\n  note: note.slice(0, 120),\n  source: 'image',\n  logged_at: new Date().toISOString()\n}}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1264,
+        848
+      ],
+      "id": "64c5546a-4dd0-4818-8120-791ae1147829",
+      "name": "Build and Validate the Row"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "caa09766-f127-4e59-b4d7-bb02c48dd16b",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1488,
+        848
+      ],
+      "id": "10afa546-cad0-4d72-8f62-4100860508d2",
+      "name": "Row Valid?"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1bsD41Cehx9_6uNJAwvDksG46WCGv7HhMPaUW3onlgGE",
+          "mode": "list",
+          "cachedResultName": "C389 P2 Finance Tracker Boon Meng",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1bsD41Cehx9_6uNJAwvDksG46WCGv7HhMPaUW3onlgGE/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 567460470,
+          "mode": "list",
+          "cachedResultName": "transactions",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1bsD41Cehx9_6uNJAwvDksG46WCGv7HhMPaUW3onlgGE/edit#gid=567460470"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "txn_id": "={{ $json.txn_id }}",
+            "date": "={{ $json.date }}",
+            "amount": "={{ $json.amount }}",
+            "currency": "={{ $json.currency }}",
+            "category": "={{ $json.category }}",
+            "merchant": "={{ $json.merchant }}",
+            "note": "={{ $json.note }}",
+            "source": "={{ $json.source }}",
+            "logged_at": "={{ $json.logged_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "txn_id",
+              "displayName": "txn_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "date",
+              "displayName": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "amount",
+              "displayName": "amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "currency",
+              "displayName": "currency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "merchant",
+              "displayName": "merchant",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "note",
+              "displayName": "note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "logged_at",
+              "displayName": "logged_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1712,
+        752
+      ],
+      "id": "5f087158-c7ce-4f69-b930-a2ee8dfd2523",
+      "name": "Append to transactions",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "FU8E343FodCoJvnu",
+          "name": "Google Sheets (boonmengtan@gmail.com)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1b896ec8-3426-421d-b446-90b4f8ec5387",
+              "name": "status",
+              "value": "logged",
+              "type": "string"
+            },
+            {
+              "id": "8ef9117a-de9a-4b42-afc7-f272e92b7e76",
+              "name": "txn_id",
+              "value": "={{ $('Build and Validate the Row').item.json.txn_id }}",
+              "type": "string"
+            },
+            {
+              "id": "526c04fe-7bac-4bba-8ae4-8bafcbc7b66a",
+              "name": "doc_type",
+              "value": "={{ $('Build and Validate the Row').item.json.doc_type }}",
+              "type": "string"
+            },
+            {
+              "id": "abac07f4-019b-4a2a-8f92-27b06135c9f3",
+              "name": "date",
+              "value": "={{ $('Build and Validate the Row').item.json.date }}",
+              "type": "string"
+            },
+            {
+              "id": "dc854ccd-3421-4dd7-bbfa-5b224c81dfeb",
+              "name": "amount",
+              "value": "={{ $('Build and Validate the Row').item.json.amount }}",
+              "type": "string"
+            },
+            {
+              "id": "26501eba-dade-4155-ac5e-bccf6421c267",
+              "name": "category",
+              "value": "={{ $('Build and Validate the Row').item.json.category }}",
+              "type": "string"
+            },
+            {
+              "id": "ec1ae12c-0bd7-40cd-bfa4-f90d731d7f48",
+              "name": "merchant",
+              "value": "={{ $('Build and Validate the Row').item.json.merchant }}",
+              "type": "string"
+            },
+            {
+              "id": "d4c1576c-fda9-4776-b0d9-9dae3f3bbe99",
+              "name": "note",
+              "value": "={{ $('Build and Validate the Row').item.json.note }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1920,
+        752
+      ],
+      "id": "f889251e-e344-49a0-874b-3dd98a177d32",
+      "name": "Return Confirmation"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f57c71d4-9f16-4295-be2b-f3e1c7dd7ba7",
+              "name": "status",
+              "value": "rejected",
+              "type": "string"
+            },
+            {
+              "id": "f61d8707-5d55-4e33-989a-7766b29bab01",
+              "name": "reason",
+              "value": "={{ $json.reason }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1712,
+        1024
+      ],
+      "id": "48e122e7-d9c3-4061-85b9-e87427f4cc4f",
+      "name": "Return Rejection"
+    },
+    {
+      "parameters": {
+        "content": "## Image spoke: receipt or menu to one row\n\nCalled by the Hub tool log_from_image. Inputs: image_data_url (data:image/...;base64, filled by the Hub, never by the model), user_text (what the user said: items ordered, date, place), today.\n\nReceipt: amount = printed total. Menu: the user names what they ordered, the model reads each item's printed price, and the Code node does the sum. Date = printed date, else the date the user gave. Same four required fields and same txn_id rule as the Logger, source = image. Returns logged or rejected with a reason, like the Logger.",
+        "height": 300,
+        "width": 520,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        384,
+        384
+      ],
+      "id": "3702af4a-de84-457f-9a57-f342a07b8a1a",
+      "name": "Note image spoke"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Called by the Hub": {
+      "main": [
+        [
+          {
+            "node": "Prepare Vision Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Vision Request": {
+      "main": [
+        [
+          {
+            "node": "Image Attached?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Image Attached?": {
+      "main": [
+        [
+          {
+            "node": "Read the Image",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Rejection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the Image": {
+      "main": [
+        [
+          {
+            "node": "Build and Validate the Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build and Validate the Row": {
+      "main": [
+        [
+          {
+            "node": "Row Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Row Valid?": {
+      "main": [
+        [
+          {
+            "node": "Append to transactions",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Rejection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append to transactions": {
+      "main": [
+        [
+          {
+            "node": "Return Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "b2bdfea8-bd85-4859-9c4e-af1b3d3fa81f",
+  "meta": {
+    "instanceId": "3c95828930171c93c1327a2a5d826e9254c57f04ecc606f44fb6158c309f87ac"
+  },
+  "nodeGroups": [],
+  "id": "gbEVmn8YZuFdRXoY",
+  "tags": []
+}
