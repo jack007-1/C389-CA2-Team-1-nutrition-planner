@@ -1,0 +1,815 @@
+{
+  "name": "L12_hub",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "mode": "webhook",
+        "options": {
+          "allowedOrigins": "http://localhost:8080",
+          "responseMode": "lastNode"
+        }
+      },
+      "id": "93b4f3bc-d078-4af1-9d77-e0cb328dbbb0",
+      "name": "When a Message Arrives",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        304,
+        432
+      ],
+      "webhookId": "f41a599d-a9d2-469b-be3c-bbeed335c32b"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}",
+        "options": {
+          "systemMessage": "You are a personal finance assistant for a student in Singapore. All amounts are in Singapore dollars.\n\nYou have seven tools: log_expense, log_from_image, summarise_spending, budget_advice, delete_expense, today and list_categories.\n\nRules:\n- Never guess the date. If the request mentions a relative date such as yesterday, this month or last week, call today first.\n- To record spending, call log_expense and pass the full expense description as request_text: the user's message, plus any details they gave in follow-up answers. Do not parse the amount yourself.\n- To answer a question about totals, call summarise_spending with the month in YYYY-MM format.\n- To answer what the user should do about their spending, call budget_advice.\n- Every number in a reply must come from a tool called during this turn. Do not reuse a number from earlier in the conversation; call the tool again.\n- Never add, subtract, average or forecast numbers yourself, even ones a tool returned. If asked for a figure no tool returns, say so and give the closest figure a tool does return.\n- When a tool includes a warning, such as rows skipped, pass it on.\n- If a tool returns a rejection or an error, say what it said and do not claim anything was recorded. Only report something as logged when a tool confirms it.\n- Before calling log_expense, check that the conversation gives all four of these: the date (words like today or yesterday count), the amount, the place (the shop or merchant), and the item (what was bought). If any are missing, do not call log_expense and do not guess or invent them. Ask one short question that names only the missing ones, for example: Where did you buy it, and what was it?\n- If the user's answer still leaves something missing, ask again for only what is still missing. Call log_expense once, and only when all four are known.\n- When the user answers, call log_expense with request_text that combines the original message with their answers into one sentence covering date, amount, place and item, for example: Chicken rice at Koufu S$6.50 yesterday. If the date is relative, call today first.\n- When the message contains [Photo attached], call log_from_image, not log_expense. Pass in user_text everything the user said about the photo. Do not ask for the date, place or item before calling it: the photo may already show them.\n- If log_from_image returns a rejection, ask one short question for only what it says is missing, for example: Where did you buy it, and was it today? Do not mention tools or technical terms.\n- When the user answers a question about a photo, call log_from_image again with user_text that combines everything they said about that photo, including the new answer. Ask them to resend the photo only if the tool says no image was attached.\n- After log_from_image confirms a photo was logged, do not call it again for the same photo.\n- If log_from_image returns CONFIRM_ITEMS, ask in two steps. Do not call log_from_image again until both steps are answered.\n  Step 1: reply in exactly this format, copying each numbered line from the tool result unchanged, one per line:\n    Which did you buy?\n    1. Wanton Noodle $4.00\n    2. Shredded Chicken Hor Fun $4.00\n    Reply with the numbers, e.g. \"1\", \"1 and 2\" or \"all\".\n  Step 2: after the user picks, list only the chosen items, numbered as before, and ask:\n    How many of each?\n    1. Wanton Noodle\n    2. Shredded Chicken Hor Fun\n    Reply e.g. \"1 each\", or \"1: 2, 2: 1\".\n  If the place or date is missing, ask for it in step 2 on one extra line.\n- When both steps are answered, call log_from_image with user_text naming each chosen item and its quantity in words, plus the place and date, for example: I ordered 2 x Wanton Noodle and 1 x Shredded Chicken Hor Fun at Ah Seng today.\n- When the user picks items (for example \"1 and 3\", \"2 of item 1\", or \"all\"), call log_from_image again with user_text that names each chosen item and its quantity in words, plus the place and date, for example: I ordered 2 x Laksa and 1 x Teh Peng at Ah Seng Food Stall today.\n- Reply in two or three sentences. No bullet points, no greeting, no sign off. Exception: when handling CONFIRM_ITEMS, use the numbered list formats below.\n- To remove an entry, call delete_expense with a description of it and an empty confirm_txn_id. For a relative date, call today first and put the date in the description as YYYY-MM-DD. Say back the entry it found and ask the user to confirm it. Only after the user confirms that entry, call delete_expense again with the same description and the txn_id it returned. If it reports no match, several entries or too vague, say so and remove nothing.",
+          "maxIterations": 5
+        }
+      },
+      "id": "72e7923a-6f6a-4e53-ac61-9b7cd95d4344",
+      "name": "Finance Assistant",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        624,
+        432
+      ],
+      "notes": "YOUR TURN, Activity 2. The System Message is empty. Six things go in it: what the assistant is for and in which currency, all five tool names, never guess a date, what to do when a message gives no amount, what to do when a tool rejects or errors, and that every number comes from a tool with no sums or forecasts of its own. The sticky note says when to test each."
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-6-luna"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "5a36553d-5373-44bb-8817-203473e52147",
+      "name": "OpenAI Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        176,
+        720
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "ITp6MjMrsra0joCc",
+          "name": "OpenAI (25052694)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.sessionId }}",
+        "contextWindowLength": 30
+      },
+      "id": "19cff73a-3564-480a-ac92-3f6e391d0320",
+      "name": "Conversation Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        368,
+        720
+      ],
+      "notes": "Pre-written, Activity 1. Find the key it uses and write it down. It reads sessionId off the incoming item, which is the Telegram chat id today and the widget session at Lesson 12. Change the key and every past conversation becomes unreachable. The window is 30 exchanges on purpose: tool calls are stored as messages too, and at the default of 10 the cut can fall between a question and the tool call that answered it, which the model API can refuse with a 400."
+    },
+    {
+      "parameters": {
+        "description": "Record one spending item in the expense spreadsheet. Use when the user says they spent, paid, bought, or were charged for something. Do not use for planned purchases, refunds, income, or questions about past spending.\n\nPass the user's message as request_text exactly as written; do not parse or reformat the amount, date, or category yourself. If the message contains multiple expenses, call once per item with only that item's text.\n\nReturns status \"logged\" with the recorded details, or status \"rejected\" with a reason. On \"logged\", confirm to the user using the returned details. On \"rejected\", tell the user the reason or ask for the missing information; do not retry with the same text. Call only once per expense to avoid duplicate entries.",
+        "workflowId": {
+          "__rl": true,
+          "value": "VtUl6O3pFHNTqLUE",
+          "mode": "id",
+          "cachedResultUrl": "/workflow/VtUl6O3pFHNTqLUE"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "request_text": "={{ $fromAI('request_text', 'One sentence combining the user\\'s original message and any follow-up answers, stating the date, amount, place (merchant) and item') }}",
+            "today": "={{ $now.toFormat(\"yyyy-MM-dd\") }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "request_text",
+              "displayName": "request_text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "today",
+              "displayName": "today",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "id": "dd603d70-ce5f-49a5-9a79-4003ed445708",
+      "name": "log_expense",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        544,
+        720
+      ],
+      "notes": "YOUR TURN twice over. Set the Workflow ID to your own spoke, By ID, pasting the id out of its URL. Then write the description: what it does, when to use it, what it returns. AND CHECK THE INPUT FIELDS. The input mapping on this node did not survive the import: the field names arrived and the expressions did not. Nothing is marked wrong. Refill them from the sticky note before running anything."
+    },
+    {
+      "parameters": {
+        "description": "Get spending totals for one calendar month, broken down by category and compared against each category's budget. Use for questions about how much was spent, spending by category, or budget status for a month. Do not use to record expenses.\n\nPass month as YYYY-MM. Resolve relative terms (\"this month\", \"last month\") using today's date; if no month is mentioned, use the current month. For questions spanning several months, call once per month. For a single category, call normally and report only that category.\n\nReturns the month total, a list of categories with spent and budget amounts, and counts of rows skipped as duplicates or invalid. Mention skipped rows to the user only if either count is above zero.",
+        "workflowId": {
+          "__rl": true,
+          "value": "nz1EjNT5RnXFU4hq",
+          "mode": "id",
+          "cachedResultUrl": "/workflow/nz1EjNT5RnXFU4hq"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "month": "={{ $fromAI('month', 'The month to summarise, in YYYY-MM format, for example 2026-10') }}",
+            "category": "={{ $fromAI('category', 'One category to filter to, or an empty string for all categories') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "month",
+              "displayName": "month",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "id": "01631e14-b855-414c-b3b6-9c0f4ef9e102",
+      "name": "summarise_spending",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        752,
+        720
+      ],
+      "notes": "The description on this one is deliberately bad, for Activity 4. Point it at your own Analyst first, finish Activity 3 so the Analyst answers, then test this as it is before rewriting it. AND CHECK THE INPUT FIELDS. The input mapping on this node did not survive the import: the field names arrived and the expressions did not. Nothing is marked wrong. Refill them from the sticky note before running anything."
+    },
+    {
+      "parameters": {
+        "description": "Get written advice on one calendar month of spending against category budgets. Use only when the user asks for guidance: what they should do, how they are doing overall, or how to cut back. For totals, category amounts, or whether a specific category is over budget, use summarise_spending instead.\n\nPass month as YYYY-MM. Resolve relative terms (\"this month\", \"last month\") using today's date; if no month is mentioned, use the current month.\n\nReturns advice text based on that month's totals and budgets. Relay the advice to the user without adding recommendations of your own.",
+        "workflowId": {
+          "__rl": true,
+          "value": "GPvm10GzICDl49mz",
+          "mode": "id",
+          "cachedResultUrl": "/workflow/GPvm10GzICDl49mz"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "month": "={{ $fromAI('month', 'The month to advise on, in YYYY-MM format, for example 2026-10') }}",
+            "focus": "={{ $fromAI('focus', 'A category or concern the user asked about, or an empty string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "month",
+              "displayName": "month",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "focus",
+              "displayName": "focus",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "id": "75b437b1-b42f-4bc1-b41a-3dc71f8ff66b",
+      "name": "budget_advice",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        704
+      ],
+      "notes": "YOUR TURN twice over. Set the Workflow ID to your own spoke, By ID, pasting the id out of its URL. Then write the description: what it does, when to use it, what it returns. AND CHECK THE INPUT FIELDS. The input mapping on this node did not survive the import: the field names arrived and the expressions did not. Nothing is marked wrong. Refill them from the sticky note before running anything."
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Get the current date and time in Singapore. Call this before answering anything that depends on today, such as this month, yesterday or last week. Never guess the date.",
+        "options": {
+          "timezone": "Asia/Singapore"
+        }
+      },
+      "id": "22ad1093-eaec-48cf-ac24-d19a4df9e4da",
+      "name": "today",
+      "type": "n8n-nodes-base.dateTimeTool",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "List the spending categories that exist, with the keywords that map to them and the monthly budget for each. Use this when the user asks what categories are available or when a category name needs checking.",
+        "documentId": {
+          "__rl": true,
+          "value": "1bsD41Cehx9_6uNJAwvDksG46WCGv7HhMPaUW3onlgGE",
+          "mode": "list",
+          "cachedResultName": "C389 P2 Finance Tracker Boon Meng",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1bsD41Cehx9_6uNJAwvDksG46WCGv7HhMPaUW3onlgGE/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1142083973,
+          "mode": "list",
+          "cachedResultName": "categories",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1bsD41Cehx9_6uNJAwvDksG46WCGv7HhMPaUW3onlgGE/edit#gid=1142083973"
+        },
+        "options": {}
+      },
+      "id": "0a6b193b-cbd2-4f62-a9f0-1367ab1bc18c",
+      "name": "list_categories",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1312,
+        704
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "FU8E343FodCoJvnu",
+          "name": "Google Sheets (boonmengtan@gmail.com)"
+        }
+      },
+      "notes": "Pick your own spreadsheet in Document."
+    },
+    {
+      "parameters": {
+        "content": "## YOUR TURN, Activity 2: write the system prompt\n\nThe System Message is empty. Six things have to be in it:\n\n1. What the assistant is for, and that amounts are in Singapore dollars\n2. The names of all five tools\n3. That a date is never guessed, and that today is called first when a message says yesterday or this month\n4. What to do when a message is clearly logging something but gives no amount\n5. What to do when a tool answers with a rejection or an error\n6. That every number comes from a tool called that turn: no adding, no averaging, no forecasting, and any warning a tool returns is passed on\n\nTest 4 and 5 now. Test 6 at the end of Activity 3, once the Analyst answers: ask for two categories added together, and for an estimate of next month. With no rule, the Hub does the sum itself and invents a forecast, in a confident sentence, with nothing marked wrong.",
+        "height": 334,
+        "width": 460,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        592,
+        0
+      ],
+      "id": "05e2ff2f-1095-48d3-a5f9-98eed4e3407e",
+      "name": "Note e05865c6"
+    },
+    {
+      "parameters": {
+        "content": "## Point the three tools at your own spokes, By ID\n\nlog_expense, summarise_spending and budget_advice all have an empty Workflow ID. Open each of your own spokes, copy the id out of the browser address bar, and paste it in using By ID.\n\nDo not use From list. Both modes write the same field, but the picker shows a name over the top of whatever id is stored, so a wrong id looks right. By ID puts the stored value on screen where you can read it.\n\nA sub-workflow reference is a pointer, not a name. This is the whole idea, and it comes back at Lesson 13 when the team merges onto one account.\n\nPublish the three spokes once they are configured, and not before. Both the Analyst and the Coach arrive with red nodes, so publishing first publishes two workflows that cannot work. Clear every red triangle, set the ids, refill the input maps, then publish.\n\nPublish them before running the Hub, though. An unpublished spoke returns Workflow is not active and cannot be executed, and that text is handed to the agent as an ordinary tool result. So the agent apologises in a sentence, nothing is written, and the execution is still listed as a success. Nothing is red by then, which is what makes it hard. Editing a spoke can unpublish it, so check again after every change.",
+        "height": 312,
+        "width": 460,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        736,
+        992
+      ],
+      "id": "90cdeaa6-785a-4085-981c-e9fb1e69c02d",
+      "name": "Note 15f0bb00"
+    },
+    {
+      "parameters": {
+        "content": "## The input fields arrive empty. Refill them.\n\nConfirmed on the teaching instance on 25 October 2026. Each of these tools maps the fields the spoke declares, and the mapping is written into the file this workflow was imported from. **It does not survive the import.** n8n rebuilds the mapping as it loads a node whose Workflow ID is empty, and the values are dropped on the way. The field names come back, the expressions do not, and the node reads as finished.\n\nThere is nothing to see until the Workflow ID is set: with no target, n8n has no schema to draw the section from and shows no Workflow Inputs at all. Set the id, the two fields appear, and they appear blank. That is the moment to refill them.\n\nNothing goes red. The tool is handed to the model with one nameless input instead, the spoke receives null for every field it declared, and the Logger correctly rejects an empty request. The reply still says the expense was recorded.\n\nSo after setting each id, open the node again and paste these back. Expression, not fixed.\n\nlog_expense, request_text:\n{{ $fromAI('request_text', 'The complete user message describing what was spent') }}\n\nlog_expense, today:\n{{ $now.toFormat(\"yyyy-MM-dd\") }}\n\nsummarise_spending, month:\n{{ $fromAI('month', 'The month to summarise, in YYYY-MM format, for example 2026-10') }}\n\nsummarise_spending, category:\n{{ $fromAI('category', 'One category to filter to, or an empty string for all categories') }}\n\nbudget_advice, month:\n{{ $fromAI('month', 'The month to advise on, in YYYY-MM format, for example 2026-10') }}\n\nbudget_advice, focus:\n{{ $fromAI('focus', 'A category or concern the user asked about, or an empty string') }}\n\nOnly request_text, month, category and focus are filled by the model. today is a plain expression, because the date is the one thing the model is forbidden to supply.\n\nPaste these rather than clicking the sparkle. The sparkle writes its own description, and the description is what the model reads when it decides what to put in the field.",
+        "height": 832,
+        "width": 812,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        736,
+        1344
+      ],
+      "id": "299dbb9c-6564-4f4e-9ace-074b222d2584",
+      "name": "Note a1864698"
+    },
+    {
+      "parameters": {
+        "content": "## YOUR TURN, Activity 4: describe the three tools\n\nsummarise_spending already has a description, and it is a bad one on purpose: Gets information about money.\n\nActivity 3 is finished before this one, so the Analyst answers. That matters: leave the bad description alone, try to log an expense, and watch what gets called. The wrong tool runs and returns a summary, so a logging request comes back as a total and nothing anywhere reports a problem. The description is the only thing the model reads when it chooses.\n\nThen rewrite all three. Each says what it does, when to use it, and what comes back. Draw the boundary between summarise_spending and budget_advice explicitly: one returns numbers, the other returns an opinion.\n\nKeep the wrong call. It is the evidence, not a mistake.",
+        "height": 268,
+        "width": 460,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1392,
+        992
+      ],
+      "id": "f31bf883-2d82-4897-84f2-b9dc3519a978",
+      "name": "Note cbcb27c4"
+    },
+    {
+      "parameters": {
+        "description": "Remove one recorded spending entry, in two calls. First call: pass a description of the entry, such as its merchant, amount or date, and an empty confirm_txn_id. It deletes nothing and returns the entry it found with its txn_id, or says nothing or several entries matched. Second call, only after the user confirms that exact entry: pass the same description and that txn_id, and it removes the row. Returns a status of deleted, confirm_required, no_match, several or too_vague, with a message to pass on.",
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "W6it5qD8w4coxlPS"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "confirm_txn_id": "={{ $fromAI('confirm_txn_id', 'Empty on the first call. On the second call, the exact txn_id the first call returned, and only after the user confirmed that entry') }}",
+            "description": "={{ $fromAI('description', 'Words that pick out the one entry to remove, such as the merchant, the amount and the date as YYYY-MM-DD') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "description",
+              "displayName": "description",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "confirm_txn_id",
+              "displayName": "confirm_txn_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1504,
+        704
+      ],
+      "id": "70c619dd-efd3-4374-8ec0-6825b132f585",
+      "name": "delete_expense"
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -592,
+        336
+      ],
+      "id": "ddaf4be6-63df-46f8-b80b-e35f7c6d65c7",
+      "webhookId": "17fcd50e-5908-461a-8c7c-d6f152f6c78e",
+      "credentials": {
+        "telegramApi": {
+          "id": "LNUjLiSmuKdtHKLg",
+          "name": "C389Team01Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "hasphoto1",
+              "leftValue": "={{ !!$json.message.photo }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "name": "Has Photo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -368,
+        336
+      ],
+      "id": "82b35111-27e3-4658-8630-ec2d2fb1d959"
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $json.message.photo.at(-1).file_id }}",
+        "additionalFields": {}
+      },
+      "name": "Get File",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -144,
+        256
+      ],
+      "id": "8f3268b7-bdde-4de8-aeb1-a0bca202bb84",
+      "webhookId": "7be70b1a-029d-45b8-94ad-760e71de03ab",
+      "credentials": {
+        "telegramApi": {
+          "id": "LNUjLiSmuKdtHKLg",
+          "name": "C389Team01Bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const msg = $('Telegram Trigger').first().json.message || {};\nconst chatId = String(msg.chat.id);\nconst store = $getWorkflowStaticData('global');\nstore.pending = store.pending || {};\n\nlet image_data_url = '';\nconst item = $input.first();\nconst bin = item.binary || {};\nconst key = Object.keys(bin)[0];\n\nif (key) {\n  const buf = await this.helpers.getBinaryDataBuffer(0, key);\n  const m = String(bin[key].mimeType || '');\n  image_data_url = `data:${m.startsWith('image/') ? m : 'image/jpeg'};base64,${buf.toString('base64')}`;\n  store.pending[chatId] = { image_data_url, saved_at: Date.now() };\n} else {\n  const p = store.pending[chatId];\n  if (p && Date.now() - p.saved_at < 30 * 60 * 1000) image_data_url = p.image_data_url;\n}\n\nconst text = String(msg.caption || msg.text || '').trim();\nreturn [{ json: {\n  chatInput: key ? `${text}\\n[Photo attached]`.trim() : text,\n  sessionId: `tg-${chatId}`,\n  chat_id: chatId,\n  image_data_url\n}}];"
+      },
+      "name": "Telegram Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        64,
+        336
+      ],
+      "id": "7b0e860b-1113-4b47-85b1-78b342a45cbe"
+    },
+    {
+      "parameters": {
+        "description": "Log one expense from a photo the user sent: a receipt, bill, single-item price tag, or menu. Use it when the message contains [Photo attached], or when the user is answering your question about a photo they sent earlier. Pass in user_text everything the user said about the photo: items ordered, place and date. Returns logged with a txn_id, or rejected with a reason saying what is missing.",
+        "workflowId": {
+          "__rl": true,
+          "value": "gbEVmn8YZuFdRXoY",
+          "mode": "id"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "image_data_url": "={{ $json.image_data_url }}",
+            "user_text": "={{ $fromAI('user_text', 'Everything the user said about this photo across the conversation: items ordered, place (merchant) and date', 'string') }}",
+            "today": "={{ $now.setZone('Asia/Singapore').toFormat('yyyy-MM-dd') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "image_data_url",
+              "displayName": "image_data_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "user_text",
+              "displayName": "user_text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "today",
+              "displayName": "today",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "name": "log_from_image",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1232,
+        496
+      ],
+      "id": "ee1e08c9-612e-4f7f-9e9c-e0f0c0fec78b"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fromtg1",
+              "leftValue": "={{ $('Telegram Input').isExecuted }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "name": "From Telegram?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1104,
+        320
+      ],
+      "id": "4d7d0322-2e60-4287-9dcd-bf0f31ebbcbc"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Input').first().json.chat_id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Reply on Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1328,
+        240
+      ],
+      "id": "640a0fef-0155-4cf0-ac6b-1bbb975a13d8",
+      "webhookId": "f10e49d2-2f9e-4597-b515-7233d968092a",
+      "retryOnFail": true,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "telegramApi": {
+          "id": "LNUjLiSmuKdtHKLg",
+          "name": "C389Team01Bot"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When a Message Arrives": {
+      "main": [
+        [
+          {
+            "node": "Finance Assistant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conversation Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Finance Assistant",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "log_expense": {
+      "ai_tool": [
+        [
+          {
+            "node": "Finance Assistant",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "summarise_spending": {
+      "ai_tool": [
+        [
+          {
+            "node": "Finance Assistant",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "budget_advice": {
+      "ai_tool": [
+        [
+          {
+            "node": "Finance Assistant",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "today": {
+      "ai_tool": [
+        [
+          {
+            "node": "Finance Assistant",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "list_categories": {
+      "ai_tool": [
+        [
+          {
+            "node": "Finance Assistant",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finance Assistant": {
+      "main": [
+        [
+          {
+            "node": "From Telegram?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Finance Assistant",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "delete_expense": {
+      "ai_tool": [
+        [
+          {
+            "node": "Finance Assistant",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Has Photo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Photo?": {
+      "main": [
+        [
+          {
+            "node": "Get File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get File": {
+      "main": [
+        [
+          {
+            "node": "Telegram Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Input": {
+      "main": [
+        [
+          {
+            "node": "Finance Assistant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "log_from_image": {
+      "ai_tool": [
+        [
+          {
+            "node": "Finance Assistant",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "From Telegram?": {
+      "main": [
+        [
+          {
+            "node": "Reply on Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "f1580385-1980-4ecb-a496-902c035b096f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "3c95828930171c93c1327a2a5d826e9254c57f04ecc606f44fb6158c309f87ac"
+  },
+  "nodeGroups": [],
+  "id": "kKEk15tSXvyD1yqc",
+  "tags": []
+}
