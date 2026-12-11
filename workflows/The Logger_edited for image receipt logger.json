@@ -1,0 +1,493 @@
+{
+  "name": "L10_logger_start",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "request_text"
+            },
+            {
+              "name": "today"
+            }
+          ]
+        }
+      },
+      "id": "6f193259-9b76-4e0d-a7b0-faf5f7590e12",
+      "name": "When Called by the Hub",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        352
+      ],
+      "notes": "Pre-written, and this is how you run it today. There is no Hub until Lesson 11, so give this trigger one item of JSON carrying the two fields it declares, then run the workflow: { \"request_text\": \"I spent 12 dollars on lunch at Koufu today\", \"today\": \"2026-10-30\" }. Change today to the actual date of the lab, written YYYY-MM-DD: every row is dated from it, so a date still to come writes a row dated in the future. Change request_text to test a different sentence."
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Today is {{ $json.today }}.\nMessage: {{ $json.request_text }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "Extract exactly one spending transaction from the message.\n\nRules:\n- Resolve relative dates such as yesterday or last Friday against the date given as today. Never invent a date.\n- amount is a positive number with no currency symbol.\n- category must be one of: food, transport, groceries, entertainment, education, health, utilities, other. Follow the keyword guide in the output schema. Use other only if nothing fits.\n- merchant is the shop or place. Use null if the message does not name one. Never guess.\n- note is a short description of the item in the words the user used. Use null if no item is stated. Never guess.\n- If no amount is stated, return null for amount so the caller can ask for it.",
+          "maxIterations": 5
+        }
+      },
+      "id": "53e06744-cb22-4f32-b223-b6abde07e4f3",
+      "name": "Extract the Transaction",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        224,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-6-luna"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "id": "2dce3abe-c985-44d6-9f53-3e9c2ce5a001",
+      "name": "OpenAI Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        144,
+        656
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "ITp6MjMrsra0joCc",
+          "name": "OpenAI (25052694)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"date\": {\n      \"type\": [\"string\", \"null\"],\n      \"description\": \"YYYY-MM-DD. Null if no date or relative day is stated.\"\n    },\n    \"amount\": {\n      \"type\": [\"number\", \"null\"],\n      \"description\": \"Amount in SGD. Null if not stated.\"\n    },\n    \"category\": {\n      \"type\": \"string\",\n      \"enum\": [\"food\", \"transport\", \"groceries\", \"entertainment\", \"education\", \"health\", \"utilities\", \"other\"],\n      \"description\": \"Choose from the item and place. food: lunch, dinner, coffee, tea, teh, kopi, hawker, cafe, chicken rice, drinks, bubble tea. transport: mrt, bus, grab, taxi, ez-link. groceries: ntuc, fairprice, giant, cold storage, supermarket, sheng siong, prime. entertainment: movie, cinema, game, concert, streaming. education: textbook, stationery, printing, course, notes. health: doctor, clinic, gp, polyclinic, dental, pharmacy, medicine, guardian, watsons, health insurance, insurance premium. utilities: electricity, gas, water, sp group, sp services, city energy, internet, broadband, fibre, wifi, mobile phone, phone bill, singtel, starhub, m1, simba, giga. Use other if none fit.\"\n    },\n    \"merchant\": {\n      \"type\": [\"string\", \"null\"],\n      \"description\": \"Shop or place named in the text. Null if none is named. Never guess.\"\n    },\n    \"note\": {\n      \"type\": [\"string\", \"null\"],\n      \"description\": \"Item bought, as stated. Null if not stated. Never guess.\"\n    }\n  },\n  \"required\": [\"date\", \"amount\", \"category\", \"merchant\", \"note\"]\n}"
+      },
+      "id": "7f96f06f-972a-4f55-b238-eec7d9a3bd03",
+      "name": "Transaction Schema",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        384,
+        656
+      ],
+      "notes": "YOUR TURN, Activity 3. The example below has one field. Add the rest, and only the ones the sheet needs: a date, an amount, a category, a merchant and a note. Then send a sentence that names no shop and read what comes back."
+    },
+    {
+      "parameters": {
+        "jsCode": "const extracted = $input.first().json.output;\n\nconst amount = Number(extracted.amount);\nconst amountOk = Number.isFinite(amount) && amount > 0;\n\nconst amountText = amountOk ? amount.toFixed(2) : String(extracted.amount);\nconst date = String(extracted.date || '');\nconst isBlank = v => v == null || String(v).trim() === '' || String(v).toLowerCase() === 'null';\nconst missing = [];\nif (isBlank(extracted.date)) missing.push('date');\nif (!amountOk) missing.push('amount');\nif (isBlank(extracted.merchant)) missing.push('place (merchant)');\nif (isBlank(extracted.note)) missing.push('item (note)');\nconst valid = missing.length === 0;\n\n// ------------------------------------------------------------\n// YOUR TURN, Activity 4: decide the txn_id rule\n// ------------------------------------------------------------\n// Agree as a team what makes two log requests the same request, then build\n// an id out of those facts and nothing else.\n//\n// Every rule merges something it should not. Say what yours would merge.\n//\n// Values you can use here:\n//   date, amountText, extracted.merchant, extracted.category, extracted.note\n//\n// To make a value safe inside an id, lower case it and replace every run of\n// characters that are not letters or digits with a single dash.\n// ------------------------------------------------------------\nfunction slug(text) {\n  return String(text || '').toLowerCase()\n    .replace(/[^a-z0-9]+/g, '-')\n    .replace(/^-|-$/g, '');\n}\n\nconst txn_id =\n  date + '_' + amountText + '_' + slug(extracted.merchant);\n\n\n\nif (txn_id === '') {\n  throw new Error('Activity 4 is not done: txn_id is still empty. Build it from the facts the team agreed on.');\n}\n\nreturn [{\n  json: {\n    valid: valid,\n    reason: valid ? '' : 'Missing or unreadable: ' + missing.join(', ') + '. Ask the user for it.',\n    txn_id: txn_id,\n    date: date,\n    amount: amountText,\n    currency: 'SGD',\n    category: String(extracted.category || 'other'),\n    merchant: String(extracted.merchant || ''),\n    note: String(extracted.note || ''),\n    source: 'chat',\n    logged_at: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "1645d200-269b-4241-90ba-0712b2ac3d5d",
+      "name": "Build and Validate the Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        512,
+        352
+      ],
+      "notes": "YOUR TURN, Activity 4. The amount check is written. The txn_id is not. Until it is filled in this node throws, on purpose."
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "id": "4ccf3404-6917-4f31-820c-1c05415e8931"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "95fa79d4-89ab-4874-9df5-37eabf4ecd0e",
+      "name": "Amount Readable?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1bsD41Cehx9_6uNJAwvDksG46WCGv7HhMPaUW3onlgGE",
+          "mode": "list",
+          "cachedResultName": "C389 P2 Finance Tracker Boon Meng",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1bsD41Cehx9_6uNJAwvDksG46WCGv7HhMPaUW3onlgGE/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 567460470,
+          "mode": "list",
+          "cachedResultName": "transactions",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1bsD41Cehx9_6uNJAwvDksG46WCGv7HhMPaUW3onlgGE/edit#gid=567460470"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "txn_id": "={{ $json.txn_id }}",
+            "date": "={{ $json.date }}",
+            "amount": "={{ $json.amount }}",
+            "currency": "={{ $json.currency }}",
+            "category": "={{ $json.category }}",
+            "merchant": "={{ $json.merchant }}",
+            "note": "={{ $json.note }}",
+            "source": "={{ $json.source }}",
+            "logged_at": "={{ $json.logged_at }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "txn_id",
+              "displayName": "txn_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "date",
+              "displayName": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "amount",
+              "displayName": "amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "currency",
+              "displayName": "currency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "merchant",
+              "displayName": "merchant",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "note",
+              "displayName": "note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "logged_at",
+              "displayName": "logged_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "0a6ded32-fcbc-457a-b3b2-7c52caeba573",
+      "name": "Append to transactions",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        880,
+        224
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "FU8E343FodCoJvnu",
+          "name": "Google Sheets (boonmengtan@gmail.com)"
+        }
+      },
+      "notes": "YOUR TURN, Activity 5. Pick your own spreadsheet in Document, then map all nine columns. Afterwards break each side of one column in turn: rename its header, then point its value at a field that does not exist. One stops the run and one does not."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "status",
+              "name": "status",
+              "value": "logged",
+              "type": "string"
+            },
+            {
+              "id": "txn_id",
+              "name": "txn_id",
+              "value": "={{ $('Build and Validate the Row').item.json.txn_id }}",
+              "type": "string"
+            },
+            {
+              "id": "amount",
+              "name": "amount",
+              "value": "={{ $('Build and Validate the Row').item.json.amount }}",
+              "type": "string"
+            },
+            {
+              "id": "category",
+              "name": "category",
+              "value": "={{ $('Build and Validate the Row').item.json.category }}",
+              "type": "string"
+            },
+            {
+              "id": "date",
+              "name": "date",
+              "value": "={{ $('Build and Validate the Row').item.json.date }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "bd6d9581-5c60-43ad-98df-43557dab26a7",
+      "name": "Return Confirmation",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1104,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "status",
+              "name": "status",
+              "value": "rejected",
+              "type": "string"
+            },
+            {
+              "id": "reason",
+              "name": "reason",
+              "value": "={{ $json.reason }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5043d1ec-06ff-4fe5-846f-7573ccd5ccbc",
+      "name": "Return Rejection",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        880,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## YOUR TURN, Activity 3: write the extraction schema\n\nThe Transaction Schema below describes one field. That is the whole contract between a sentence and a row, so a field missing here is a column that can never be filled.\n\nName every field the spreadsheet needs and no more. Then send a sentence that names no shop at all, and read what comes back. The awkward case is the missing one, not the complete one.",
+        "height": 240,
+        "width": 460,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        32,
+        48
+      ],
+      "id": "3506cc2a-a018-42c5-a405-3ba3630e575e",
+      "name": "Note 02a08e2b"
+    },
+    {
+      "parameters": {
+        "content": "## YOUR TURN, Activity 5: map the row to the columns\n\nBoth sides have to exist. Pick your own spreadsheet, then connect each of the nine columns to a field built upstream.\n\nWhen it works, break the mapping twice. Rename the header note to notes and run: the run stops and names the missing column. Put it back, then change the note value to {{ $json.notes }} and run: the run is green and the note cell is blank. Nothing turns red, nothing is logged, and that quiet one is the failure this activity exists to show you.",
+        "height": 240,
+        "width": 460,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1248,
+        0
+      ],
+      "id": "e240952d-b9b4-4ab2-80b2-16578d79e1f0",
+      "name": "Note 102e1825"
+    },
+    {
+      "parameters": {
+        "content": "## YOUR TURN, Activity 4: decide the txn_id rule\n\nThere is no correct answer to look up. Decide what makes two log requests the same request, then build the id from those facts inside the Code node.\n\nLog the same sentence twice and compare the two ids. Whatever rule you choose will wrongly merge something: name it on the sheet.",
+        "height": 240,
+        "width": 460,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        624,
+        672
+      ],
+      "id": "1c5969fa-6d79-47a9-89f7-f9ceb3e42097",
+      "name": "Note 7de40083"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Called by the Hub": {
+      "main": [
+        [
+          {
+            "node": "Extract the Transaction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract the Transaction": {
+      "main": [
+        [
+          {
+            "node": "Build and Validate the Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transaction Schema": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Extract the Transaction",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build and Validate the Row": {
+      "main": [
+        [
+          {
+            "node": "Amount Readable?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Amount Readable?": {
+      "main": [
+        [
+          {
+            "node": "Append to transactions",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Rejection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append to transactions": {
+      "main": [
+        [
+          {
+            "node": "Return Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Extract the Transaction",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "3c761f83-baf3-4868-af68-3b22265a29d7",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "3c95828930171c93c1327a2a5d826e9254c57f04ecc606f44fb6158c309f87ac"
+  },
+  "nodeGroups": [],
+  "id": "VtUl6O3pFHNTqLUE",
+  "tags": []
+}
