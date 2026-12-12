@@ -1438,19 +1438,17 @@ code,
   flex-shrink: 0;
 }
 
-/* Digital Receipt Cards */
-.receipt-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: 14px;
+/* Receipt details (pop-up opened from a Receipt tag in Records) */
+.tag.tag-btn {
+  cursor: pointer;
+  font-family: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
-.receipt-card {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--surface);
-  padding: 16px;
-  box-shadow: var(--shadow-subtle);
+.tag.tag-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--ink);
 }
 
 .receipt-lines {
@@ -1872,8 +1870,7 @@ details.inspector pre {
   .kpi-grid-3,
   .kpi-grid-4,
   .form-grid,
-  .kv-grid,
-  .receipt-grid {
+  .kv-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 

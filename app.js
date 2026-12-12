@@ -475,8 +475,6 @@
       renderPlanTab();
     } else if (tabName === "budgets") {
       renderBudgetsTab();
-    } else if (tabName === "receipts") {
-      renderReceiptsTab();
     } else if (tabName === "reports") {
       renderReportsTab();
     } else {
@@ -701,7 +699,11 @@
             <span>${esc(m.portion)}</span>
             <span>&middot;</span>
             <span class="tag">${esc(mealTypeLabel(m.meal_type))}</span>
-            <span class="tag" title="ID: ${esc(m.meal_id)}">${esc(sourceLabel(m.source))}</span>
+            ${
+              m.receipt_id
+                ? `<button type="button" class="tag tag-btn" data-open-receipt="${esc(m.receipt_id)}" title="View receipt details">${esc(sourceLabel(m.source))} &rsaquo;</button>`
+                : `<span class="tag" title="ID: ${esc(m.meal_id)}">${esc(sourceLabel(m.source))}</span>`
+            }
           </div>
         </div>
         ${actions}
@@ -920,6 +922,9 @@
     });
     container.querySelectorAll("[data-delete-meal]").forEach((btn) => {
       btn.addEventListener("click", () => confirmDeleteMeal(btn.dataset.deleteMeal));
+    });
+    container.querySelectorAll("[data-open-receipt]").forEach((btn) => {
+      btn.addEventListener("click", () => openReceiptModal(btn.dataset.openReceipt));
     });
   }
 
@@ -1394,110 +1399,78 @@
   });
 
   // =========================================================================
-  // TAB 5: RECEIPTS — B Receipt & Menu Reader
+  // RECEIPT DETAILS POP-UP — B Receipt & Menu Reader (opened from Records)
   // =========================================================================
   // A receipt's items are the meals diary rows with the same receipt_id (one copy only)
   function mealsForReceipt(receiptId) {
     return state.preview.meals.filter((m) => m.receipt_id && m.receipt_id === receiptId);
   }
 
-  function renderReceiptsTab() {
-    const totalReceipts = state.preview.receipts.length;
-    const totalSpend = state.preview.receipts.reduce((s, r) => s + Number(r.total_sgd || 0), 0);
-    const totalItems = state.preview.receipts.reduce((s, r) => s + mealsForReceipt(r.receipt_id).length, 0);
+  function openReceiptModal(rid) {
+    const r = state.preview.receipts.find((x) => x.receipt_id === rid);
+    const items = mealsForReceipt(rid);
+    const body = document.getElementById("receipt-modal-body");
 
-    document.getElementById("receipts-kpis").innerHTML = `
-      <div class="kpi-card">
-        <div class="kpi-label">Receipts</div>
-        <div class="kpi-val">${totalReceipts}</div>
-        <div class="kpi-sub">read from photos</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Spent on receipts</div>
-        <div class="kpi-val">${fmtMoney(totalSpend)}</div>
-        <div class="kpi-sub" title="Sent to 02 Finance Logger">added to your spending</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Items found</div>
-        <div class="kpi-val">${totalItems}</div>
-        <div class="kpi-sub" title="Sent to 08 Meals Diary">added to your meals diary</div>
-      </div>`;
-
-    const list = document.getElementById("receipts-list");
-    if (totalReceipts === 0) {
-      list.innerHTML = `<p class="empty-note">No receipts yet. Send a receipt or menu photo in the chat.</p>`;
-      return;
-    }
-
-    list.innerHTML = state.preview.receipts
-      .map(
-        (r) => `
-        <div class="receipt-card">
-          <div class="card-header" style="margin-bottom: 6px;">
-            <div>
-              <h3 class="card-title">${esc(r.merchant)}</h3>
-              <p class="card-subtitle" title="${esc(r.receipt_id)}">${esc(r.date)} ${esc(r.time || "")}</p>
-            </div>
-            <span class="tag live" title="Saved to spending (02) and meals diary (08)">Saved</span>
-          </div>
-
-          <div class="receipt-lines">
-            ${
-              mealsForReceipt(r.receipt_id)
-                .map(
-                  (m) => `
-              <div class="receipt-line">
-                <span>${esc(m.item_name)} <span class="field-hint">(${fmtNum(m.calories)} kcal)</span></span>
-                <span class="mono">${fmtMoney(m.price_sgd)}</span>
-              </div>`
-                )
-                .join("") || `<p class="field-hint">No items from this receipt are left in your meals diary.</p>`
-            }
-          </div>
-
-          <div class="receipt-total-row tabular">
-            <span>Total paid</span>
-            <span class="mono">${fmtMoney(r.total_sgd)}</span>
-          </div>
-
-          <div class="btn-row" style="justify-content: space-between;">
-            <span class="field-hint" title="${esc(r.drive_ref || "")}">Photo kept in private Drive folder</span>
-            <button type="button" class="btn btn-danger-outline btn-sm" data-del-receipt="${esc(r.receipt_id)}">Remove</button>
-          </div>
-        </div>`
-      )
-      .join("");
-
-    list.querySelectorAll("[data-del-receipt]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const rid = btn.dataset.delReceipt;
-        const r = state.preview.receipts.find((x) => x.receipt_id === rid);
-        if (!r) return;
-        const linked = mealsForReceipt(rid);
-        openConfirmModal({
-          title: "Confirm Remove Receipt",
-          message:
-            `Remove receipt "${r.merchant}" (${fmtMoney(r.total_sgd)})?` +
-            (linked.length ? ` Its ${linked.length} item(s) will also be deleted from your meals diary.` : ""),
-          entryHtml: `<strong>${esc(r.merchant)}</strong> &middot; ${esc(r.date)} &middot; ${esc(r.time || "")}`,
-          confirmLabel: "Confirm Remove",
-          danger: true,
-          onConfirm: async () => {
-            // Same delete call the Records tab uses, once per linked item
-            if (state.settings.webhooks.meals) {
-              for (const m of linked) {
-                await postWebhook(state.settings.webhooks.meals, { action: "delete", meal_id: m.meal_id, confirm: true });
-              }
-            }
-            state.preview.receipts = state.preview.receipts.filter((x) => x.receipt_id !== rid);
-            state.preview.meals = state.preview.meals.filter((m) => m.receipt_id !== rid);
-            savePreviewData();
-            renderReceiptsTab();
-            renderRecordsTab();
-            renderHomeDashboard();
+    if (!r) {
+      document.getElementById("receipt-modal-title").textContent = "Receipt";
+      body.innerHTML = `<p class="field-hint">The details for this receipt were not found.</p>`;
+    } else {
+      document.getElementById("receipt-modal-title").textContent = r.merchant;
+      body.innerHTML = `
+        <p class="card-subtitle" title="${esc(r.receipt_id)}">${esc(r.date)} ${esc(r.time || "")}</p>
+        <div class="receipt-lines">
+          ${
+            items
+              .map(
+                (m) => `
+            <div class="receipt-line">
+              <span>${esc(m.item_name)} <span class="field-hint">(${fmtNum(m.calories)} kcal)</span></span>
+              <span class="mono">${fmtMoney(m.price_sgd)}</span>
+            </div>`
+              )
+              .join("") || `<p class="field-hint">No items from this receipt are left in your meals diary.</p>`
           }
-        });
-      });
+        </div>
+        <div class="receipt-total-row tabular">
+          <span>Total paid</span>
+          <span class="mono">${fmtMoney(r.total_sgd)}</span>
+        </div>
+        <div class="btn-row" style="justify-content: space-between;">
+          <span class="field-hint" title="${esc(r.drive_ref || "")}">Photo kept in private Drive folder</span>
+          <button type="button" class="btn btn-danger-outline btn-sm" id="receipt-remove-btn">Remove receipt</button>
+        </div>`;
+      document.getElementById("receipt-remove-btn").addEventListener("click", () => confirmRemoveReceipt(rid));
+    }
+    document.getElementById("receipt-modal").classList.remove("hidden");
+  }
+
+  function confirmRemoveReceipt(rid) {
+    const r = state.preview.receipts.find((x) => x.receipt_id === rid);
+    if (!r) return;
+    const linked = mealsForReceipt(rid);
+    document.getElementById("receipt-modal").classList.add("hidden");
+    openConfirmModal({
+      title: "Confirm Remove Receipt",
+      message:
+        `Remove receipt "${r.merchant}" (${fmtMoney(r.total_sgd)})?` +
+        (linked.length ? ` Its ${linked.length} item(s) will also be deleted from your meals diary.` : ""),
+      entryHtml: `<strong>${esc(r.merchant)}</strong> &middot; ${esc(r.date)} &middot; ${esc(r.time || "")}`,
+      confirmLabel: "Confirm Remove",
+      danger: true,
+      onConfirm: async () => {
+        // Same delete call the Records tab uses, once per linked item
+        if (state.settings.webhooks.meals) {
+          for (const m of linked) {
+            await postWebhook(state.settings.webhooks.meals, { action: "delete", meal_id: m.meal_id, confirm: true });
+          }
+        }
+        state.preview.receipts = state.preview.receipts.filter((x) => x.receipt_id !== rid);
+        state.preview.meals = state.preview.meals.filter((m) => m.receipt_id !== rid);
+        savePreviewData();
+        renderRecordsTab();
+        renderHomeDashboard();
+        showBanner("records-banner", "ok", `Removed receipt "${r.merchant}".`);
+      }
     });
   }
 
@@ -2320,7 +2293,6 @@
       ["plan-source-pill", "plan", "R1"],
       ["budgets-source-pill", "budgets", "R2"],
       ["home-spend-pill", "budgets", "R2"],
-      ["receipts-source-pill", "receipts", "R4"],
       ["reports-source-pill", "reports", "R2"]
     ];
     for (const [elId, key, roleCode] of map) {
@@ -2388,7 +2360,6 @@
   renderRecordsTab();
   renderPlanTab();
   renderBudgetsTab();
-  renderReceiptsTab();
   renderReportsTab();
   loadProfile(state.settings.profileId);
 })();

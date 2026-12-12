@@ -59,9 +59,6 @@
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="budgets">
           Budgets
         </button>
-        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="receipts">
-          Receipts
-        </button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="reports">
           Reports
         </button>
@@ -378,25 +375,6 @@
     </section>
 
     <!-- ===================================================================
-         TAB 5: RECEIPTS — B Receipt & Menu Reader
-         =================================================================== -->
-    <section id="panel-receipts" class="tab-panel" role="tabpanel">
-      <div class="section-bar">
-        <div>
-          <h2 class="section-heading">Receipts &amp; Menus</h2>
-          <p class="card-subtitle" title="Workflow B &middot; saves to receipts, 02 and 08">Items and prices read from your receipt and menu photos</p>
-        </div>
-        <div class="btn-row">
-          <span class="tag" id="receipts-source-pill">Sample data</span>
-          <button type="button" class="btn btn-primary" data-goto-tab="today">Upload Receipt in Chat</button>
-        </div>
-      </div>
-
-      <div class="kpi-grid-3 tabular" id="receipts-kpis"></div>
-      <div class="receipt-grid" id="receipts-list"></div>
-    </section>
-
-    <!-- ===================================================================
          TAB 6: REPORTS — 14 Monthly Finance Report
          =================================================================== -->
     <section id="panel-reports" class="tab-panel" role="tabpanel">
@@ -670,7 +648,6 @@
       </div>
       <div class="quick-actions-list">
         <button type="button" class="quick-action-item" data-more-tab="plan"><div><strong>Meal Plan</strong><span>Plan the week&rsquo;s meals</span></div><span>&rarr;</span></button>
-        <button type="button" class="quick-action-item" data-more-tab="receipts"><div><strong>Receipts</strong><span>Items read from receipt and menu photos</span></div><span>&rarr;</span></button>
         <button type="button" class="quick-action-item" data-more-tab="reports"><div><strong>Monthly Report</strong><span>This month vs last month</span></div><span>&rarr;</span></button>
         <button type="button" class="quick-action-item" data-more-tab="profile"><div><strong>Profile &amp; Goals</strong><span>Calorie goal, diet and area</span></div><span>&rarr;</span></button>
         <button type="button" class="quick-action-item" data-more-tab="map"><div><strong>Nearby Food Map</strong><span>Healthier places near you</span></div><span>&rarr;</span></button>
@@ -802,6 +779,17 @@
         <button type="button" class="btn" id="confirm-cancel-btn">Cancel</button>
         <button type="button" class="btn btn-primary" id="confirm-ok-btn">Confirm</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Receipt Details Modal (B Receipt & Menu Reader) — opened from a Receipt tag in Records -->
+  <div class="modal-backdrop hidden" id="receipt-modal" role="dialog" aria-modal="true" aria-labelledby="receipt-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title" id="receipt-modal-title">Receipt</h3>
+        <button type="button" class="close-btn" data-close-modal="receipt-modal" aria-label="Close">&times;</button>
+      </div>
+      <div id="receipt-modal-body"></div>
     </div>
   </div>
 
