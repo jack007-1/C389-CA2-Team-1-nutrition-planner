@@ -636,6 +636,144 @@ code,
   background: var(--surface-hover);
 }
 
+/* Date button next to the day label — opens the calendar pop-up */
+.date-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.date-pick:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+/* Day markers: green dot = meals logged, amber square = receipt */
+.mark {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+.mark-meal {
+  background: var(--ok);
+}
+
+.mark-rcpt {
+  border-radius: 1px;
+  background: var(--warn);
+}
+
+.day-marks {
+  display: flex;
+  gap: 3px;
+  height: 6px;
+  justify-content: center;
+}
+
+.day-marks .mark.off {
+  visibility: hidden;
+}
+
+/* Calendar pop-up */
+.cal-card {
+  max-width: 380px;
+}
+
+.cal-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.cal-select {
+  flex: 1;
+  min-height: 32px;
+  padding: 0 8px;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.cal-dow {
+  margin-bottom: 4px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+  text-align: center;
+}
+
+.cal-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 7px 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cal-day:hover {
+  background: var(--surface-hover);
+}
+
+.cal-day.other-month {
+  color: var(--ink-3);
+  opacity: 0.55;
+}
+
+.cal-day.today {
+  border-color: var(--border-strong);
+}
+
+.cal-day.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #ffffff;
+  opacity: 1;
+}
+
+.cal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.cal-legend {
+  display: flex;
+  gap: 12px;
+  font-size: 0.78rem;
+  color: var(--ink-2);
+}
+
 .day-strip {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -1449,6 +1587,16 @@ code,
 .tag.tag-btn:hover {
   border-color: var(--border-strong);
   color: var(--ink);
+}
+
+/* A meal row that came from a receipt: the whole row opens the receipt */
+.meal-row.meal-row-tappable {
+  cursor: pointer;
+}
+
+.meal-row.meal-row-tappable:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
 }
 
 .receipt-lines {

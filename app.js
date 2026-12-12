@@ -560,8 +560,51 @@
   });
 
   // =========================================================================
-  // 7-Day Strip with Calorie Fill Micro-Bars
+  // 7-Day Strip with Calorie Fill Micro-Bars + Meal / Receipt markers
   // =========================================================================
+  // Per-day summary used by the strip and the calendar: meals, kcal, receipts
+  function dayStats() {
+    const stats = {};
+    const get = (iso) => (stats[iso] = stats[iso] || { meals: 0, kcal: 0, receipts: 0 });
+    for (const m of state.preview.meals) {
+      const s = get(m.date);
+      s.meals += 1;
+      s.kcal += Number(m.calories) || 0;
+    }
+    for (const r of state.preview.receipts) get(r.date).receipts += 1;
+    return stats;
+  }
+
+  function dayMarksHtml(s) {
+    return `<span class="day-marks">
+        <span class="mark mark-meal ${s && s.meals ? "" : "off"}"></span>
+        <span class="mark mark-rcpt ${s && s.receipts ? "" : "off"}"></span>
+      </span>`;
+  }
+
+  function dayTitle(iso, s) {
+    if (!s) return `${iso}: nothing recorded`;
+    const parts = [`${s.meals} meal${s.meals === 1 ? "" : "s"}`, `${fmtNum(s.kcal)} kcal`];
+    if (s.receipts) parts.push(`${s.receipts} receipt${s.receipts === 1 ? "" : "s"}`);
+    return `${iso}: ${parts.join(" · ")}`;
+  }
+
+  function formatShortDate(iso) {
+    const [y, m, d] = iso.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-SG", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC"
+    });
+  }
+
+  function selectDate(iso) {
+    state.selectedDate = iso;
+    renderHomeDashboard();
+    renderRecordsTab();
+  }
+
   function renderDayStrip(containerId, labelId, isoLabelId) {
     const strip = document.getElementById(containerId);
     const label = document.getElementById(labelId);
@@ -569,59 +612,149 @@
     if (!strip || !label) return;
 
     label.textContent = formatDateLabel(state.selectedDate, state.today);
-    if (isoEl) isoEl.textContent = state.selectedDate;
+    if (isoEl) isoEl.textContent = formatShortDate(state.selectedDate);
+
+    // Show the last 7 days up to today; if the picked date is outside that, centre the strip on it
+    const inLastWeek = state.selectedDate <= state.today && state.selectedDate >= shiftDate(state.today, -6);
+    const stripEnd = inLastWeek ? state.today : shiftDate(state.selectedDate, 3);
 
     const goal = state.liveProfile?.profile?.calorie_goal || 2000;
-    const totalsByDate = {};
-    for (const m of state.preview.meals) {
-      totalsByDate[m.date] = (totalsByDate[m.date] || 0) + (Number(m.calories) || 0);
-    }
+    const stats = dayStats();
 
     let html = "";
     for (let i = -6; i <= 0; i++) {
-      const iso = shiftDate(state.today, i);
+      const iso = shiftDate(stripEnd, i);
       const [y, m, d] = iso.split("-").map(Number);
       const dt = new Date(Date.UTC(y, m - 1, d));
       const dow = dt.toLocaleDateString("en-SG", { weekday: "short", timeZone: "UTC" }).slice(0, 3);
-      const fillPct = Math.min(100, Math.round(((totalsByDate[iso] || 0) / goal) * 100));
+      const s = stats[iso];
+      const fillPct = Math.min(100, Math.round(((s ? s.kcal : 0) / goal) * 100));
       const active = iso === state.selectedDate ? "active" : "";
       html += `
-        <button type="button" class="day-cell ${active}" data-select-date="${iso}" title="${iso}: ${fmtNum(totalsByDate[iso] || 0)} kcal">
+        <button type="button" class="day-cell ${active}" data-select-date="${iso}" title="${esc(dayTitle(iso, s))}">
           <span class="dow">${dow}</span>
           <span class="dom tabular">${d}</span>
+          ${dayMarksHtml(s)}
           <span class="day-mini-bar"><span class="day-mini-fill" style="display:block; width:${fillPct}%;"></span></span>
         </button>`;
     }
     strip.innerHTML = html;
     strip.querySelectorAll("[data-select-date]").forEach((btn) => {
+      btn.addEventListener("click", () => selectDate(btn.dataset.selectDate));
+    });
+  }
+
+  // =========================================================================
+  // Calendar pop-up: month/year pickers, marks on days with meals / receipts
+  // =========================================================================
+  const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July",
+    "August", "September", "October", "November", "December"];
+  const cal = { year: 0, month: 0 }; // month is 0-11
+
+  function openCalendar() {
+    const [y, m] = state.selectedDate.split("-").map(Number);
+    cal.year = y;
+    cal.month = m - 1;
+    renderCalendar();
+    document.getElementById("cal-modal").classList.remove("hidden");
+  }
+
+  function closeCalendar() {
+    document.getElementById("cal-modal").classList.add("hidden");
+  }
+
+  function renderCalendar() {
+    const pad = (n) => String(n).padStart(2, "0");
+    const isoOf = (y, m0, d) => new Date(Date.UTC(y, m0, d)).toISOString().slice(0, 10);
+
+    // Month / year dropdowns (years: 3 back to 1 ahead of today, plus the year in view)
+    const monthSel = document.getElementById("cal-month");
+    monthSel.innerHTML = MONTH_NAMES.map((n, i) => `<option value="${i}">${n}</option>`).join("");
+    monthSel.value = String(cal.month);
+    const todayYear = Number(state.today.slice(0, 4));
+    const years = new Set([cal.year]);
+    for (let y = todayYear - 3; y <= todayYear + 1; y++) years.add(y);
+    const yearSel = document.getElementById("cal-year");
+    yearSel.innerHTML = [...years].sort().map((y) => `<option value="${y}">${y}</option>`).join("");
+    yearSel.value = String(cal.year);
+
+    // 6-week grid starting on the Sunday on/before the 1st
+    const stats = dayStats();
+    const firstDow = new Date(Date.UTC(cal.year, cal.month, 1)).getUTCDay();
+    const monthPrefix = `${cal.year}-${pad(cal.month + 1)}`;
+    let html = "";
+    let mealDays = 0;
+    let receiptCount = 0;
+    for (let i = 0; i < 42; i++) {
+      const iso = isoOf(cal.year, cal.month, 1 - firstDow + i);
+      const s = stats[iso];
+      const inMonth = iso.startsWith(monthPrefix);
+      if (inMonth && s) {
+        if (s.meals) mealDays += 1;
+        receiptCount += s.receipts;
+      }
+      const cls = [
+        "cal-day",
+        inMonth ? "" : "other-month",
+        iso === state.today ? "today" : "",
+        iso === state.selectedDate ? "active" : ""
+      ].join(" ");
+      html += `
+        <button type="button" class="${cls}" data-cal-date="${iso}" title="${esc(dayTitle(iso, s))}">
+          <span class="tabular">${Number(iso.slice(8))}</span>
+          ${dayMarksHtml(s)}
+        </button>`;
+    }
+    const days = document.getElementById("cal-days");
+    days.innerHTML = html;
+    days.querySelectorAll("[data-cal-date]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        state.selectedDate = btn.dataset.selectDate;
-        renderHomeDashboard();
-        renderRecordsTab();
+        closeCalendar();
+        selectDate(btn.dataset.calDate);
       });
     });
+
+    document.getElementById("cal-month-summary").textContent =
+      mealDays || receiptCount
+        ? `${MONTH_NAMES[cal.month]}: meals logged on ${mealDays} day(s), ${receiptCount} receipt(s).`
+        : `${MONTH_NAMES[cal.month]}: nothing recorded yet.`;
   }
 
-  function bindDayNav(prevId, nextId, todayId) {
-    document.getElementById(prevId).addEventListener("click", () => {
-      state.selectedDate = shiftDate(state.selectedDate, -1);
-      renderHomeDashboard();
-      renderRecordsTab();
-    });
-    document.getElementById(nextId).addEventListener("click", () => {
-      state.selectedDate = shiftDate(state.selectedDate, 1);
-      renderHomeDashboard();
-      renderRecordsTab();
-    });
-    document.getElementById(todayId).addEventListener("click", () => {
-      state.selectedDate = state.today;
-      renderHomeDashboard();
-      renderRecordsTab();
-    });
+  function shiftCalendarMonth(delta) {
+    const d = new Date(Date.UTC(cal.year, cal.month + delta, 1));
+    cal.year = d.getUTCFullYear();
+    cal.month = d.getUTCMonth();
+    renderCalendar();
   }
 
-  bindDayNav("home-prev-day", "home-next-day", "home-today-btn");
-  bindDayNav("rec-prev-day", "rec-next-day", "rec-today-btn");
+  document.getElementById("cal-prev").addEventListener("click", () => shiftCalendarMonth(-1));
+  document.getElementById("cal-next").addEventListener("click", () => shiftCalendarMonth(1));
+  document.getElementById("cal-month").addEventListener("change", (e) => {
+    cal.month = Number(e.target.value);
+    renderCalendar();
+  });
+  document.getElementById("cal-year").addEventListener("change", (e) => {
+    cal.year = Number(e.target.value);
+    renderCalendar();
+  });
+  document.getElementById("cal-today").addEventListener("click", () => {
+    closeCalendar();
+    selectDate(state.today);
+  });
+  // Tap the dark area around the calendar to close it
+  document.getElementById("cal-modal").addEventListener("click", (e) => {
+    if (e.target.id === "cal-modal") closeCalendar();
+  });
+
+  function bindDayNav(prevId, nextId, todayId, pickId) {
+    document.getElementById(pickId).addEventListener("click", openCalendar);
+    document.getElementById(prevId).addEventListener("click", () => selectDate(shiftDate(state.selectedDate, -1)));
+    document.getElementById(nextId).addEventListener("click", () => selectDate(shiftDate(state.selectedDate, 1)));
+    document.getElementById(todayId).addEventListener("click", () => selectDate(state.today));
+  }
+
+  bindDayNav("home-prev-day", "home-next-day", "home-today-btn", "home-date-pick");
+  bindDayNav("rec-prev-day", "rec-next-day", "rec-today-btn", "rec-date-pick");
 
   // =========================================================================
   // TAB 1: TODAY & CHAT DASHBOARD
@@ -923,8 +1056,17 @@
     container.querySelectorAll("[data-delete-meal]").forEach((btn) => {
       btn.addEventListener("click", () => confirmDeleteMeal(btn.dataset.deleteMeal));
     });
+    // Tapping anywhere on a receipt item's row (or its Receipt tag) opens the receipt details.
+    // Edit / Delete keep their own actions.
     container.querySelectorAll("[data-open-receipt]").forEach((btn) => {
-      btn.addEventListener("click", () => openReceiptModal(btn.dataset.openReceipt));
+      const row = btn.closest(".meal-row");
+      if (!row) return;
+      row.classList.add("meal-row-tappable");
+      row.title = "Tap to see receipt details";
+      row.addEventListener("click", (e) => {
+        if (e.target.closest("[data-edit-meal], [data-delete-meal]")) return;
+        openReceiptModal(btn.dataset.openReceipt);
+      });
     });
   }
 
