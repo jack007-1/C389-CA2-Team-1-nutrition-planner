@@ -9,7 +9,8 @@
   "use strict";
 
   const STORAGE_SETTINGS_KEY = "ca2_team2_settings_v1";
-  const STORAGE_PREVIEW_KEY = "ca2_team2_preview_data_v2";
+  // v3: receipt items now live only in meals (linked by receipt_id), so old v2 sample data is not reused
+  const STORAGE_PREVIEW_KEY = "ca2_team2_preview_data_v3";
   const HPB_SODIUM_LIMIT_MG = 2000;
   const DAILY_FOOD_BUDGET_SGD = 16.0;
 
@@ -137,9 +138,11 @@
           photo_link: ""
         },
         {
-          meal_id: `${today}_lunch_yong-tau-foo_1230`,
+          // Items read from a receipt live ONLY here (meals diary), tagged with receipt_id.
+          // The Receipts tab keeps just the receipt header and looks these items up by receipt_id.
+          meal_id: `${today}_lunch_yong-tau-foo_1228`,
           date: today,
-          logged_time: "12:30",
+          logged_time: "12:28",
           meal_type: "lunch",
           item_name: "Yong Tau Foo (Soup, 6 pcs)",
           portion: "1 bowl",
@@ -149,14 +152,15 @@
           fat: 14,
           sodium: 820,
           price_sgd: 5.5,
-          source: "meal_photo",
-          photo_link: "drive://meal_photo_01"
+          source: "receipt",
+          photo_link: "drive://receipt_01",
+          receipt_id: `${today}_rcpt_001`
         },
         {
-          meal_id: `${today}_snack_kopi-o-kosong_1530`,
+          meal_id: `${today}_lunch_kopi-o-kosong_1228`,
           date: today,
-          logged_time: "15:30",
-          meal_type: "snack",
+          logged_time: "12:28",
+          meal_type: "lunch",
           item_name: "Kopi O Kosong",
           portion: "1 cup",
           calories: 10,
@@ -166,7 +170,8 @@
           sodium: 15,
           price_sgd: 1.4,
           source: "receipt",
-          photo_link: "drive://receipt_01"
+          photo_link: "drive://receipt_01",
+          receipt_id: `${today}_rcpt_001`
         },
         {
           meal_id: `${yest}_breakfast_soft-boiled-eggs_0830`,
@@ -197,13 +202,13 @@
           fat: 20,
           sodium: 960,
           price_sgd: 5.0,
-          source: "chat",
-          photo_link: ""
+          source: "meal_photo",
+          photo_link: "drive://meal_photo_01"
         },
         {
-          meal_id: `${yest}_dinner_sliced-fish-soup_1900`,
+          meal_id: `${yest}_dinner_sliced-fish-soup_1854`,
           date: yest,
-          logged_time: "19:00",
+          logged_time: "18:54",
           meal_type: "dinner",
           item_name: "Sliced Fish Soup with Rice",
           portion: "1 bowl + rice",
@@ -213,8 +218,26 @@
           fat: 9,
           sodium: 780,
           price_sgd: 6.0,
-          source: "meal_photo",
-          photo_link: "drive://meal_photo_02"
+          source: "receipt",
+          photo_link: "drive://receipt_02",
+          receipt_id: `${yest}_rcpt_002`
+        },
+        {
+          meal_id: `${yest}_dinner_homemade-barley_1854`,
+          date: yest,
+          logged_time: "18:54",
+          meal_type: "dinner",
+          item_name: "Homemade Barley (Kosong)",
+          portion: "1 cup",
+          calories: 45,
+          protein: 0,
+          carbs: 11,
+          fat: 0,
+          sodium: 5,
+          price_sgd: 1.8,
+          source: "receipt",
+          photo_link: "drive://receipt_02",
+          receipt_id: `${yest}_rcpt_002`
         },
         {
           meal_id: `${twoAgo}_lunch_thunder-tea-rice_1220`,
@@ -257,10 +280,7 @@
           merchant: "RP South Canteen — Stall 4",
           type: "receipt",
           drive_ref: "Drive / CA2_Photos / rcpt_001.jpg",
-          lines: [
-            { item: "Yong Tau Foo (Soup, 6 pcs)", kcal: 420, price: 5.5 },
-            { item: "Kopi O Kosong", kcal: 10, price: 1.4 }
-          ],
+          // No item list here: items are the meals with this receipt_id
           total_sgd: 6.9
         },
         {
@@ -270,10 +290,6 @@
           merchant: "Causeway Point Food Republic",
           type: "receipt",
           drive_ref: "Drive / CA2_Photos / rcpt_002.jpg",
-          lines: [
-            { item: "Sliced Fish Soup with Rice", kcal: 460, price: 6.0 },
-            { item: "Homemade Barley (Kosong)", kcal: 45, price: 1.8 }
-          ],
           total_sgd: 7.8
         }
       ],
@@ -1019,7 +1035,8 @@
       sodium: scaled.sodium,
       price_sgd: price,
       source: existing?.source || "web",
-      photo_link: existing?.photo_link || ""
+      photo_link: existing?.photo_link || "",
+      receipt_id: existing?.receipt_id || ""
     };
 
     openConfirmModal({
@@ -1379,10 +1396,15 @@
   // =========================================================================
   // TAB 5: RECEIPTS — B Receipt & Menu Reader
   // =========================================================================
+  // A receipt's items are the meals diary rows with the same receipt_id (one copy only)
+  function mealsForReceipt(receiptId) {
+    return state.preview.meals.filter((m) => m.receipt_id && m.receipt_id === receiptId);
+  }
+
   function renderReceiptsTab() {
     const totalReceipts = state.preview.receipts.length;
     const totalSpend = state.preview.receipts.reduce((s, r) => s + Number(r.total_sgd || 0), 0);
-    const totalItems = state.preview.receipts.reduce((s, r) => s + (r.lines?.length || 0), 0);
+    const totalItems = state.preview.receipts.reduce((s, r) => s + mealsForReceipt(r.receipt_id).length, 0);
 
     document.getElementById("receipts-kpis").innerHTML = `
       <div class="kpi-card">
@@ -1420,15 +1442,17 @@
           </div>
 
           <div class="receipt-lines">
-            ${(r.lines || [])
-              .map(
-                (ln) => `
+            ${
+              mealsForReceipt(r.receipt_id)
+                .map(
+                  (m) => `
               <div class="receipt-line">
-                <span>${esc(ln.item)} <span class="field-hint">(${fmtNum(ln.kcal)} kcal)</span></span>
-                <span class="mono">${fmtMoney(ln.price)}</span>
+                <span>${esc(m.item_name)} <span class="field-hint">(${fmtNum(m.calories)} kcal)</span></span>
+                <span class="mono">${fmtMoney(m.price_sgd)}</span>
               </div>`
-              )
-              .join("")}
+                )
+                .join("") || `<p class="field-hint">No items from this receipt are left in your meals diary.</p>`
+            }
           </div>
 
           <div class="receipt-total-row tabular">
@@ -1449,16 +1473,28 @@
         const rid = btn.dataset.delReceipt;
         const r = state.preview.receipts.find((x) => x.receipt_id === rid);
         if (!r) return;
+        const linked = mealsForReceipt(rid);
         openConfirmModal({
           title: "Confirm Remove Receipt",
-          message: `Remove receipt "${r.merchant}" (${fmtMoney(r.total_sgd)})?`,
-          entryHtml: `<strong>${esc(r.merchant)}</strong> &middot; ${esc(r.date)} &middot; ${esc(r.date)}`,
+          message:
+            `Remove receipt "${r.merchant}" (${fmtMoney(r.total_sgd)})?` +
+            (linked.length ? ` Its ${linked.length} item(s) will also be deleted from your meals diary.` : ""),
+          entryHtml: `<strong>${esc(r.merchant)}</strong> &middot; ${esc(r.date)} &middot; ${esc(r.time || "")}`,
           confirmLabel: "Confirm Remove",
           danger: true,
-          onConfirm: () => {
+          onConfirm: async () => {
+            // Same delete call the Records tab uses, once per linked item
+            if (state.settings.webhooks.meals) {
+              for (const m of linked) {
+                await postWebhook(state.settings.webhooks.meals, { action: "delete", meal_id: m.meal_id, confirm: true });
+              }
+            }
             state.preview.receipts = state.preview.receipts.filter((x) => x.receipt_id !== rid);
+            state.preview.meals = state.preview.meals.filter((m) => m.receipt_id !== rid);
             savePreviewData();
             renderReceiptsTab();
+            renderRecordsTab();
+            renderHomeDashboard();
           }
         });
       });
