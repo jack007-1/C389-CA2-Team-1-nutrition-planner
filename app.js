@@ -135,7 +135,6 @@
           sodium: 410,
           price_sgd: 4.2,
           source: "chat",
-          photo_link: ""
         },
         {
           // Items read from a receipt live ONLY here (meals diary), tagged with receipt_id.
@@ -153,7 +152,6 @@
           sodium: 820,
           price_sgd: 5.5,
           source: "receipt",
-          photo_link: "drive://receipt_01",
           receipt_id: `${today}_rcpt_001`
         },
         {
@@ -170,7 +168,6 @@
           sodium: 15,
           price_sgd: 1.4,
           source: "receipt",
-          photo_link: "drive://receipt_01",
           receipt_id: `${today}_rcpt_001`
         },
         {
@@ -187,7 +184,6 @@
           sodium: 340,
           price_sgd: 3.6,
           source: "chat",
-          photo_link: ""
         },
         {
           meal_id: `${yest}_lunch_steamed-chicken-rice_1245`,
@@ -203,7 +199,6 @@
           sodium: 960,
           price_sgd: 5.0,
           source: "meal_photo",
-          photo_link: "drive://meal_photo_01"
         },
         {
           meal_id: `${yest}_dinner_sliced-fish-soup_1854`,
@@ -219,7 +214,6 @@
           sodium: 780,
           price_sgd: 6.0,
           source: "receipt",
-          photo_link: "drive://receipt_02",
           receipt_id: `${yest}_rcpt_002`
         },
         {
@@ -236,7 +230,6 @@
           sodium: 5,
           price_sgd: 1.8,
           source: "receipt",
-          photo_link: "drive://receipt_02",
           receipt_id: `${yest}_rcpt_002`
         },
         {
@@ -253,7 +246,6 @@
           sodium: 690,
           price_sgd: 6.5,
           source: "web",
-          photo_link: ""
         }
       ],
       plan: [
@@ -279,7 +271,6 @@
           time: "12:28",
           merchant: "RP South Canteen — Stall 4",
           type: "receipt",
-          drive_ref: "Drive / CA2_Photos / rcpt_001.jpg",
           // No item list here: items are the meals with this receipt_id
           total_sgd: 6.9
         },
@@ -289,7 +280,6 @@
           time: "18:54",
           merchant: "Causeway Point Food Republic",
           type: "receipt",
-          drive_ref: "Drive / CA2_Photos / rcpt_002.jpg",
           total_sgd: 7.8
         }
       ],
@@ -1182,7 +1172,6 @@
       sodium: scaled.sodium,
       price_sgd: price,
       source: existing?.source || "web",
-      photo_link: existing?.photo_link || "",
       receipt_id: existing?.receipt_id || ""
     };
 
@@ -1577,8 +1566,7 @@
           <span>Total paid</span>
           <span class="mono">${fmtMoney(r.total_sgd)}</span>
         </div>
-        <div class="btn-row" style="justify-content: space-between;">
-          <span class="field-hint" title="${esc(r.drive_ref || "")}">Photo kept in private Drive folder</span>
+        <div class="btn-row" style="justify-content: flex-end;">
           <button type="button" class="btn btn-danger-outline btn-sm" id="receipt-remove-btn">Remove receipt</button>
         </div>`;
       document.getElementById("receipt-remove-btn").addEventListener("click", () => confirmRemoveReceipt(rid));
