@@ -327,8 +327,9 @@
     mapResults: [],
     mapSaved: [],
     mapCentre: null,
-    leafletMap: null,
-    leafletLayer: null,
+    map: null,
+    mapReady: false,
+    mapMarkers: [],
     servingMult: 1
   };
 
@@ -441,8 +442,27 @@
   // =========================================================================
   // Tab Navigation
   // =========================================================================
+  // One chat for the whole app: the Assistant card lives on Today & Chat, and is moved
+  // beside the map while the Map tab is open (same widget, so the conversation is kept).
+  let chatHomeMarker = null;
+  function placeChatCard(tabName) {
+    const card = document.getElementById("chat-card");
+    const slot = document.getElementById("map-chat-slot");
+    if (!card || !slot) return;
+    if (!chatHomeMarker) {
+      chatHomeMarker = document.createComment("chat-card home");
+      card.parentNode.insertBefore(chatHomeMarker, card);
+    }
+    if (tabName === "map") {
+      if (card.parentNode !== slot) slot.appendChild(card);
+    } else if (card.previousSibling !== chatHomeMarker) {
+      chatHomeMarker.parentNode.insertBefore(card, chatHomeMarker.nextSibling);
+    }
+  }
+
   function switchTab(tabName) {
     state.activeTab = tabName;
+    placeChatCard(tabName);
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       const match = btn.dataset.tab === tabName;
       btn.classList.toggle("active", match);
@@ -2010,88 +2030,122 @@
   });
 
   // =========================================================================
-  // TAB 8: MAP — LIVE WORKFLOW 12 (ca2-nearby) + LEAFLET + OSM
+  // TAB 8: MAP — LIVE WORKFLOW 12 (ca2-nearby) + MAPLIBRE 3D (OpenFreeMap tiles, no API key)
   // =========================================================================
+  // Tilted 3D view: the "liberty" style already draws buildings in 3D from OpenStreetMap heights.
+  const MAP_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
+  const MAP_3D_VIEW = { pitch: 60, bearing: -20 };
+
   function initOrResizeMap() {
-    if (typeof L === "undefined") {
-      showBanner("map-banner", "error", "Leaflet failed to load.");
+    if (typeof maplibregl === "undefined") {
+      showBanner("map-banner", "error", "The map library failed to load. Check your internet connection and reload.");
       return;
     }
-    if (!state.leafletMap) {
-      state.leafletMap = L.map("nearby-map").setView([1.4422, 103.7854], 14);
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        attribution: "&copy; OpenStreetMap contributors"
-      }).addTo(state.leafletMap);
-      state.leafletLayer = L.layerGroup().addTo(state.leafletMap);
+    if (!state.map) {
+      state.map = new maplibregl.Map({
+        container: "nearby-map",
+        style: MAP_STYLE_URL,
+        center: [103.7854, 1.4422], // [lon, lat] — Woodlands (RP)
+        zoom: 15.5,
+        pitch: MAP_3D_VIEW.pitch,
+        bearing: MAP_3D_VIEW.bearing,
+        maxPitch: 70
+      });
+      // Zoom buttons + compass (drag to rotate/tilt, click to face north)
+      state.map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "top-right");
+      state.map.on("load", () => {
+        state.mapReady = true;
+        renderMapPins();
+      });
+      state.map.on("error", (e) => console.warn("Map error:", e && e.error ? e.error.message : e));
     }
     setTimeout(() => {
-      if (state.leafletMap) state.leafletMap.invalidateSize();
+      if (state.map) state.map.resize();
     }, 80);
   }
 
+  // Move the camera to one place, keeping the 3D tilt
+  function flyToPlace(lat, lon) {
+    if (!state.map) return;
+    state.map.flyTo({ center: [lon, lat], zoom: 17, pitch: MAP_3D_VIEW.pitch, bearing: MAP_3D_VIEW.bearing });
+  }
+
+  // Round search-radius outline as a GeoJSON polygon (MapLibre has no circle-in-metres shape)
+  function circlePolygon(lat, lon, radiusM) {
+    const pts = [];
+    const dLat = radiusM / 111320;
+    const dLon = radiusM / (111320 * Math.cos((lat * Math.PI) / 180));
+    for (let i = 0; i <= 64; i++) {
+      const a = (i / 64) * 2 * Math.PI;
+      pts.push([lon + dLon * Math.cos(a), lat + dLat * Math.sin(a)]);
+    }
+    return { type: "Feature", geometry: { type: "Polygon", coordinates: [pts] }, properties: {} };
+  }
+
+  function addMapPin(lat, lon, color, size, popupHtml) {
+    const el = document.createElement("div");
+    el.className = "map-pin";
+    el.style.background = color;
+    el.style.width = el.style.height = `${size}px`;
+    const marker = new maplibregl.Marker({ element: el })
+      .setLngLat([lon, lat])
+      .setPopup(new maplibregl.Popup({ offset: 12, closeButton: true }).setHTML(popupHtml))
+      .addTo(state.map);
+    state.mapMarkers.push(marker);
+  }
+
   function renderMapPins() {
-    if (!state.leafletMap || !state.leafletLayer) return;
-    state.leafletLayer.clearLayers();
+    if (!state.map || !state.mapReady) return;
+    state.mapMarkers.forEach((m) => m.remove());
+    state.mapMarkers = [];
     const bounds = [];
 
+    // Search radius ring
+    const radiusData = state.mapCentre
+      ? circlePolygon(state.mapCentre.lat, state.mapCentre.lon, state.mapCentre.radius_m || 1000)
+      : { type: "FeatureCollection", features: [] };
+    const src = state.map.getSource("search-radius");
+    if (src) {
+      src.setData(radiusData);
+    } else {
+      state.map.addSource("search-radius", { type: "geojson", data: radiusData });
+      state.map.addLayer({ id: "search-radius-fill", type: "fill", source: "search-radius", paint: { "fill-color": "#09090b", "fill-opacity": 0.05 } });
+      state.map.addLayer({ id: "search-radius-line", type: "line", source: "search-radius", paint: { "line-color": "#09090b", "line-width": 1.5 } });
+    }
+
     if (state.mapCentre) {
-      const { lat, lon, label, radius_m } = state.mapCentre;
-      L.circle([lat, lon], {
-        radius: radius_m || 1000,
-        color: "#09090b",
-        weight: 1.5,
-        fillColor: "#09090b",
-        fillOpacity: 0.05
-      }).addTo(state.leafletLayer);
-      L.circleMarker([lat, lon], {
-        radius: 6,
-        color: "#ffffff",
-        weight: 2,
-        fillColor: "#09090b",
-        fillOpacity: 1
-      })
-        .bindPopup(`<strong>Search Centre</strong><br>${esc(label || "")}`)
-        .addTo(state.leafletLayer);
-      bounds.push([lat, lon]);
+      const { lat, lon, label } = state.mapCentre;
+      addMapPin(lat, lon, "#09090b", 14, `<strong>Search Centre</strong><br>${esc(label || "")}`);
+      bounds.push([lon, lat]);
     }
 
     state.mapResults.forEach((p, idx) => {
       const color = p.score >= 2 ? "#157347" : p.score < 0 ? "#b91c1c" : "#09090b";
-      L.circleMarker([p.lat, p.lon], {
-        radius: 8,
-        color: "#ffffff",
-        weight: 2,
-        fillColor: color,
-        fillOpacity: 0.95
-      })
-        .bindPopup(
-          `<strong>#${idx + 1} ${esc(p.name)}</strong><br>` +
+      addMapPin(
+        p.lat,
+        p.lon,
+        color,
+        18,
+        `<strong>#${idx + 1} ${esc(p.name)}</strong><br>` +
           `${fmtNum(p.distance_m)} m &middot; Score ${p.score}<br>` +
           `${esc((p.why || []).join(", "))}`
-        )
-        .addTo(state.leafletLayer);
-      bounds.push([p.lat, p.lon]);
+      );
+      bounds.push([p.lon, p.lat]);
     });
 
     state.mapSaved.forEach((s) => {
-      if (!Number.isFinite(Number(s.lat)) || !Number.isFinite(Number(s.lon))) return;
-      L.circleMarker([Number(s.lat), Number(s.lon)], {
-        radius: 7,
-        color: "#09090b",
-        weight: 2,
-        fillColor: "#d97706",
-        fillOpacity: 1
-      })
-        .bindPopup(`<strong>Saved: ${esc(s.display_name || s.name)}</strong>`)
-        .addTo(state.leafletLayer);
-      if (bounds.length === 0) bounds.push([Number(s.lat), Number(s.lon)]);
+      const lat = Number(s.lat);
+      const lon = Number(s.lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+      addMapPin(lat, lon, "#d97706", 16, `<strong>Saved: ${esc(s.display_name || s.name)}</strong>`);
+      if (bounds.length === 0) bounds.push([lon, lat]);
     });
 
     if (bounds.length > 1) {
-      state.leafletMap.fitBounds(bounds, { padding: [30, 30], maxZoom: 16 });
+      const b = bounds.reduce((acc, c) => acc.extend(c), new maplibregl.LngLatBounds(bounds[0], bounds[0]));
+      state.map.fitBounds(b, { padding: 50, maxZoom: 16, pitch: MAP_3D_VIEW.pitch, bearing: MAP_3D_VIEW.bearing });
     } else if (bounds.length === 1) {
-      state.leafletMap.setView(bounds[0], 15);
+      state.map.flyTo({ center: bounds[0], zoom: 15.5 });
     }
   }
 
@@ -2206,7 +2260,7 @@
     listEl.querySelectorAll("[data-pan-place]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const [lat, lon] = btn.dataset.panPlace.split(",").map(Number);
-        if (state.leafletMap) state.leafletMap.setView([lat, lon], 17);
+        flyToPlace(lat, lon);
       });
     });
   }
@@ -2279,7 +2333,7 @@
     listEl.querySelectorAll("[data-pan-saved]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const [lat, lon] = btn.dataset.panSaved.split(",").map(Number);
-        if (state.leafletMap) state.leafletMap.setView([lat, lon], 17);
+        flyToPlace(lat, lon);
       });
     });
     listEl.querySelectorAll("[data-rename-place]").forEach((btn) => {

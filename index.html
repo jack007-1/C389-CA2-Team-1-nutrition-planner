@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Meal &amp; Spending Assistant — C389 Team 2</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@n8n/chat@1.41.4/dist/style.css" />
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -502,7 +502,7 @@
     </section>
 
     <!-- ===================================================================
-         TAB 8: MAP — Role 6, Workflow 12 (ca2-nearby) + Leaflet + OSM
+         TAB 8: MAP — Role 6, Workflow 12 (ca2-nearby) + MapLibre 3D + OpenFreeMap (OSM data)
          =================================================================== -->
     <section id="panel-map" class="tab-panel" role="tabpanel">
       <div class="section-bar">
@@ -524,8 +524,20 @@
 
       <div id="map-banner" class="banner hidden"></div>
 
+      <!-- Top row: chat (left) and 3D map (right) side by side.
+           The Assistant card from Today & Chat is moved into #map-chat-slot while this tab is open (same conversation). -->
+      <div class="map-chat-layout">
+        <div id="map-chat-slot"></div>
+        <div class="card map-card">
+          <div id="nearby-map" aria-label="Singapore nearby food map"></div>
+          <p class="osm-attribution-note" id="map-osm-attribution">
+            3D map: drag to move, right-click drag (or two fingers) to tilt and turn &middot; Tiles: OpenFreeMap &middot; &copy; OpenStreetMap contributors &middot; Geocoding via Nominatim (max 1 req/s) &middot; POI query via Overpass
+          </p>
+        </div>
+      </div>
+
       <div class="map-layout">
-        <!-- Left: Search Controls + Interactive Leaflet Map -->
+        <!-- Left: Search Controls -->
         <div>
           <div class="card">
             <form id="map-search-form" class="form-grid">
@@ -576,12 +588,6 @@
             </details>
           </div>
 
-          <div class="card" style="margin-top: 14px;">
-            <div id="nearby-map" aria-label="Singapore nearby food map"></div>
-            <p class="osm-attribution-note" id="map-osm-attribution">
-              &copy; OpenStreetMap contributors &middot; Geocoding via Nominatim (max 1 req/s) &middot; POI query via Overpass
-            </p>
-          </div>
         </div>
 
         <!-- Right: Ranked Search Results + Saved Places CRUD -->
@@ -899,8 +905,8 @@
     </div>
   </div>
 
-  <!-- Scripts: Leaflet, Config, App Logic, and Pinned @n8n/chat@1.41.4 -->
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Scripts: MapLibre (3D map), Config, App Logic, and Pinned @n8n/chat@1.41.4 -->
+  <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
   <script src="config.js"></script>
   <script src="app.js"></script>
 

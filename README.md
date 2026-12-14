@@ -4,7 +4,7 @@ Static web front end and exported n8n workflows for **C389 CA2 · Scenario S1 (M
 No build step or framework required — ready to serve locally or host directly on GitHub Pages.
 
 ## Repository Contents
-- `index.html`, `styles.css`, `app.js`, `config.js` — Static web app (pinned `@n8n/chat@1.41.4` + Leaflet `1.9.4` + OpenStreetMap)
+- `index.html`, `styles.css`, `app.js`, `config.js` — Static web app (pinned `@n8n/chat@1.41.4` + MapLibre GL JS `5.24.1` 3D map with OpenFreeMap tiles + OpenStreetMap data)
 - `workflows/11_Profile_and_Goals.json` — Role 6: Profile & Goals CRUD + today's calorie progress (`POST /webhook/ca2-profile`)
 - `workflows/12_Nearby_Healthier_Food.json` — Role 6: OpenStreetMap healthier eatery search & saved favourites (`POST /webhook/ca2-nearby`)
 
