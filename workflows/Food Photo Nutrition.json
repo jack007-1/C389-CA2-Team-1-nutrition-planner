@@ -76,49 +76,6 @@
     },
     {
       "parameters": {
-        "descriptionType": "manual",
-        "toolDescription": "Call this tool to get nutritional values of dishes from the reference sheet.",
-        "documentId": {
-          "__rl": true,
-          "value": "17f-s2qPJaDrmCsm1bnkN1vv7QS81gMFnU-gMj4Zv3bY",
-          "mode": "list",
-          "cachedResultName": "C389 P2 Finance Tracker CA2 Team 1",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17f-s2qPJaDrmCsm1bnkN1vv7QS81gMFnU-gMj4Zv3bY/edit?usp=drivesdk"
-        },
-        "sheetName": {
-          "__rl": true,
-          "value": 1776835883,
-          "mode": "list",
-          "cachedResultName": "food_ref",
-          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17f-s2qPJaDrmCsm1bnkN1vv7QS81gMFnU-gMj4Zv3bY/edit#gid=1776835883"
-        },
-        "filtersUI": {
-          "values": [
-            {
-              "lookupColumn": "name",
-              "lookupValue": "={{ $fromAI('name', 'The name of the dish to be read') }}"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "type": "n8n-nodes-base.googleSheetsTool",
-      "typeVersion": 4.7,
-      "position": [
-        624,
-        240
-      ],
-      "id": "7465d075-cf37-413f-8f80-e4df2bda0006",
-      "name": "Read dish",
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "id": "Si9t80WirAHMwiks",
-          "name": "Google Sheets (25022342@myrp.edu.sg)"
-        }
-      }
-    },
-    {
-      "parameters": {
         "description": "Call this tool to remove dishes from the reference sheet.",
         "workflowId": {
           "__rl": true,
@@ -255,6 +212,49 @@
       ],
       "id": "64b001b2-f588-47a2-a200-7bc17373f983",
       "name": "Add or update dish"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Call this tool to get nutritional values of dishes from the reference sheet.",
+        "documentId": {
+          "__rl": true,
+          "value": "17f-s2qPJaDrmCsm1bnkN1vv7QS81gMFnU-gMj4Zv3bY",
+          "mode": "list",
+          "cachedResultName": "C389 P2 Finance Tracker CA2 Team 1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17f-s2qPJaDrmCsm1bnkN1vv7QS81gMFnU-gMj4Zv3bY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1776835883,
+          "mode": "list",
+          "cachedResultName": "food_ref",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17f-s2qPJaDrmCsm1bnkN1vv7QS81gMFnU-gMj4Zv3bY/edit#gid=1776835883"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "name",
+              "lookupValue": "={{ $fromAI('name', 'The name of the dish to be read') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        624,
+        240
+      ],
+      "id": "7465d075-cf37-413f-8f80-e4df2bda0006",
+      "name": "Read dishes",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Si9t80WirAHMwiks",
+          "name": "Google Sheets (25022342@myrp.edu.sg)"
+        }
+      }
     }
   ],
   "pinData": {},
@@ -292,17 +292,6 @@
         ]
       ]
     },
-    "Read dish": {
-      "ai_tool": [
-        [
-          {
-            "node": "AI Agent",
-            "type": "ai_tool",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Delete dish": {
       "ai_tool": [
         [
@@ -324,6 +313,17 @@
           }
         ]
       ]
+    },
+    "Read dishes": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
@@ -331,7 +331,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "b67420c0-f9a4-4811-8a9b-97b1154c3692",
+  "versionId": "4b4bd4b4-7120-4c43-a964-4e12e16564a2",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "3c95828930171c93c1327a2a5d826e9254c57f04ecc606f44fb6158c309f87ac"

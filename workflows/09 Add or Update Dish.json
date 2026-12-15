@@ -35,7 +35,7 @@
       "typeVersion": 1.3,
       "position": [
         0,
-        224
+        320
       ],
       "id": "dadb1134-c714-452d-a831-dfdfcce8aa77",
       "name": "When Executed by Another Workflow"
@@ -140,7 +140,7 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
       "position": [
-        672,
+        1344,
         128
       ],
       "id": "8ca37c59-6fab-4e6e-86d0-48bd26e05240",
@@ -151,35 +151,6 @@
           "name": "Google Sheets (25022342@myrp.edu.sg)"
         }
       }
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "status",
-              "name": "status",
-              "value": "rejected",
-              "type": "string"
-            },
-            {
-              "id": "reason",
-              "name": "reason",
-              "value": "={{ $json.reason }}",
-              "type": "string"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "id": "607e1d5b-46ff-41b7-a079-f6df169918f1",
-      "name": "Rejected",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        672,
-        320
-      ]
     },
     {
       "parameters": {
@@ -211,7 +182,7 @@
       "typeVersion": 2.2,
       "position": [
         448,
-        224
+        320
       ]
     },
     {
@@ -224,9 +195,147 @@
       "typeVersion": 2,
       "position": [
         224,
-        224
+        320
       ],
       "notes": "YOUR TURN, Activity 4. The amount check is written. The txn_id is not. Until it is filled in this node throws, on purpose."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "status",
+              "name": "status",
+              "value": "rejected",
+              "type": "string"
+            },
+            {
+              "id": "reason",
+              "name": "reason",
+              "value": "={{ $json.reason }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "607e1d5b-46ff-41b7-a079-f6df169918f1",
+      "name": "Invalid",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "let valid = true;\nfor (const item of $input.all()) {\n  if (item.json.name == $('When Executed by Another Workflow').first().json.name) {\n    valid = false;\n    return [{\n      json: {\n        valid: valid,\n        reason: valid ? '' : 'The dish already exists in the reference sheet.',\n        name: String($input.first().json.name),\n        kcal: Number($input.first().json.kcal),\n        protein: Number($input.first().json.protein),\n        carbs: Number($input.first().json.carbs),\n        fat: Number($input.first().json.fat),\n        sodium: Number($input.first().json.sodium)\n  }\n}];\n  }\n}"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        224
+      ],
+      "id": "a9c2ea0d-59eb-4068-84fa-9f1b485d806b",
+      "name": "Check for duplicates"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "7db8213f-4bc6-4d9a-a00e-0a67e838123b",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1120,
+        224
+      ],
+      "id": "a4747127-6f38-4feb-a7fd-01cd0646028b",
+      "name": "If no duplicates"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "status",
+              "name": "status",
+              "value": "rejected",
+              "type": "string"
+            },
+            {
+              "id": "reason",
+              "name": "reason",
+              "value": "={{ $json.reason }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d31c3cdd-77b1-43e6-9f2a-f9b8431f87b7",
+      "name": "Duplicates exist",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1344,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "17f-s2qPJaDrmCsm1bnkN1vv7QS81gMFnU-gMj4Zv3bY",
+          "mode": "list",
+          "cachedResultName": "C389 P2 Finance Tracker CA2 Team 1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17f-s2qPJaDrmCsm1bnkN1vv7QS81gMFnU-gMj4Zv3bY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1776835883,
+          "mode": "list",
+          "cachedResultName": "food_ref",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17f-s2qPJaDrmCsm1bnkN1vv7QS81gMFnU-gMj4Zv3bY/edit#gid=1776835883"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        672,
+        224
+      ],
+      "id": "12cdbd73-53b6-4a3d-ba8b-2097e50fab22",
+      "name": "Get all rows in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Si9t80WirAHMwiks",
+          "name": "Google Sheets (25022342@myrp.edu.sg)"
+        }
+      }
     }
   ],
   "pinData": {},
@@ -251,14 +360,14 @@
       "main": [
         [
           {
-            "node": "Append or update row in sheet",
+            "node": "Get all rows in sheet",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Rejected",
+            "node": "Invalid",
             "type": "main",
             "index": 0
           }
@@ -275,6 +384,46 @@
           }
         ]
       ]
+    },
+    "Check for duplicates": {
+      "main": [
+        [
+          {
+            "node": "If no duplicates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If no duplicates": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Duplicates exist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get all rows in sheet": {
+      "main": [
+        [
+          {
+            "node": "Check for duplicates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": true,
@@ -282,7 +431,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "be9624a0-20b9-4a71-94a1-5dba8d4e65cb",
+  "versionId": "aaf7478c-1671-4abc-bf15-d45682edde0d",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "3c95828930171c93c1327a2a5d826e9254c57f04ecc606f44fb6158c309f87ac"
