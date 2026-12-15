@@ -1,0 +1,342 @@
+{
+  "name": "Food Photo Nutrition",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Message: {{ $json.chatInput }}",
+        "options": {
+          "systemMessage": "Extract all entries from the message or photo.\n\nYou can use 3 tools, one for creating or updating, one for reading and one for deleting.\n\nWhen adding a dish, please ensure that the numbers do not have units of measurement. Ask the user if no amount is stated for any of the fields. Do not invent values.\n\nWhen deleting a dish, please ask the user for the name of the dish if it is not specified.\n\nIf a user makes a request unrelated to food or spending, please do not answer and state that you do not know.",
+          "maxIterations": 5
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        416,
+        0
+      ],
+      "id": "f93bc425-d717-4ff5-bccd-6f02ad960038",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "deepseek-flash",
+          "mode": "list",
+          "cachedResultName": "deepseek-flash"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        240,
+        240
+      ],
+      "id": "e9764e8f-c0ce-44f2-8bab-76ea8574665e",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "ZQZWIeigYTC06JvN",
+          "name": "OpenAI (25022342)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 30
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        368,
+        240
+      ],
+      "id": "e53af318-572f-4318-9812-682a9cb7e62a",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "options": {
+          "allowFileUploads": true
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        0
+      ],
+      "id": "1e93fb08-9667-4d8f-8d66-907143ca2a92",
+      "name": "When chat message received",
+      "webhookId": "2c3e369a-f3f7-4abe-9e1d-6e89b5722f03"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Call this tool to get nutritional values of dishes from the reference sheet.",
+        "documentId": {
+          "__rl": true,
+          "value": "17f-s2qPJaDrmCsm1bnkN1vv7QS81gMFnU-gMj4Zv3bY",
+          "mode": "list",
+          "cachedResultName": "C389 P2 Finance Tracker CA2 Team 1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17f-s2qPJaDrmCsm1bnkN1vv7QS81gMFnU-gMj4Zv3bY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1776835883,
+          "mode": "list",
+          "cachedResultName": "food_ref",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17f-s2qPJaDrmCsm1bnkN1vv7QS81gMFnU-gMj4Zv3bY/edit#gid=1776835883"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "name",
+              "lookupValue": "={{ $fromAI('name', 'The name of the dish to be read') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        624,
+        240
+      ],
+      "id": "7465d075-cf37-413f-8f80-e4df2bda0006",
+      "name": "Read dish",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Si9t80WirAHMwiks",
+          "name": "Google Sheets (25022342@myrp.edu.sg)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "description": "Call this tool to remove dishes from the reference sheet.",
+        "workflowId": {
+          "__rl": true,
+          "value": "hBpLqTfK2wL9LMvg",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/hBpLqTfK2wL9LMvg",
+          "cachedResultName": "09 Delete Dish"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "name": "={{ $fromAI('name', 'The name of the dish') }}"
+          },
+          "matchingColumns": [
+            "name"
+          ],
+          "schema": [
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        752,
+        240
+      ],
+      "id": "d02a7203-6b12-4d78-afc1-45214ef3dc09",
+      "name": "Delete dish"
+    },
+    {
+      "parameters": {
+        "description": "Call this tool to add or update the nutritional values of dishes in the reference sheet.",
+        "workflowId": {
+          "__rl": true,
+          "value": "DkBERuMgQdmEmC0E",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/DkBERuMgQdmEmC0E",
+          "cachedResultName": "09 Add or Update Dish"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "name": "={{ $fromAI('name', 'The name of the dish') }}",
+            "kcal": "={{ $fromAI('kcal', 'The number of calories in kcal') }}",
+            "protein": "={{ $fromAI('protein', 'The mass of protein in g') }}",
+            "carbs": "={{ $fromAI('carbs', 'The mass of carbs in g') }}",
+            "fat": "={{ $fromAi('fat', 'The mass of fat in g') }}",
+            "sodium": "={{ $fromAI('sodium', 'The mass of sodium in mg') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "kcal",
+              "displayName": "kcal",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "protein",
+              "displayName": "protein",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "carbs",
+              "displayName": "carbs",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "fat",
+              "displayName": "fat",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "sodium",
+              "displayName": "sodium",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        496,
+        240
+      ],
+      "id": "64b001b2-f588-47a2-a200-7bc17373f983",
+      "name": "Add or update dish"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read dish": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete dish": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add or update dish": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "b67420c0-f9a4-4811-8a9b-97b1154c3692",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "3c95828930171c93c1327a2a5d826e9254c57f04ecc606f44fb6158c309f87ac"
+  },
+  "nodeGroups": [],
+  "id": "XY5BGwXTXRLKWgir",
+  "tags": []
+}

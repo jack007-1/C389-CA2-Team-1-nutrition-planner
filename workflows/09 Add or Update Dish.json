@@ -1,0 +1,293 @@
+{
+  "name": "09 Add or Update Dish",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "name"
+            },
+            {
+              "name": "kcal",
+              "type": "number"
+            },
+            {
+              "name": "protein",
+              "type": "number"
+            },
+            {
+              "name": "carbs",
+              "type": "number"
+            },
+            {
+              "name": "fat",
+              "type": "number"
+            },
+            {
+              "name": "sodium",
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        224
+      ],
+      "id": "dadb1134-c714-452d-a831-dfdfcce8aa77",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "17f-s2qPJaDrmCsm1bnkN1vv7QS81gMFnU-gMj4Zv3bY",
+          "mode": "list",
+          "cachedResultName": "C389 P2 Finance Tracker CA2 Team 1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17f-s2qPJaDrmCsm1bnkN1vv7QS81gMFnU-gMj4Zv3bY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1776835883,
+          "mode": "list",
+          "cachedResultName": "food_ref",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17f-s2qPJaDrmCsm1bnkN1vv7QS81gMFnU-gMj4Zv3bY/edit#gid=1776835883"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "name": "={{ $json.name }}",
+            "protein": "={{ $json.protein }}",
+            "sodium": "={{ $json.sodium }}",
+            "kcal": "={{ $json.kcal }}",
+            "carbs": "={{ $json.carbs }}",
+            "fat": "={{ $json.fat }}"
+          },
+          "matchingColumns": [
+            "name"
+          ],
+          "schema": [
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "kcal",
+              "displayName": "kcal",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "protein",
+              "displayName": "protein",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "carbs",
+              "displayName": "carbs",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "fat",
+              "displayName": "fat",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sodium",
+              "displayName": "sodium",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        672,
+        128
+      ],
+      "id": "8ca37c59-6fab-4e6e-86d0-48bd26e05240",
+      "name": "Append or update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Si9t80WirAHMwiks",
+          "name": "Google Sheets (25022342@myrp.edu.sg)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "status",
+              "name": "status",
+              "value": "rejected",
+              "type": "string"
+            },
+            {
+              "id": "reason",
+              "name": "reason",
+              "value": "={{ $json.reason }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "607e1d5b-46ff-41b7-a079-f6df169918f1",
+      "name": "Rejected",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.valid }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "id": "13ad076e-1495-4542-b5dc-86fee1b39ab4"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f051dc1f-cd5b-4711-9c7c-64cc7b030c49",
+      "name": "If valid",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const kcal = $input.first().json.kcal;\nconst protein = $input.first().json.protein;\nconst carbs = $input.first().json.carbs;\nconst fat = $input.first().json.fat;\nconst sodium = $input.first().json.sodium;\nconst valid = Number.isFinite(kcal) && kcal >= 0 && Number.isFinite(protein) && protein >= 0 && Number.isFinite(carbs) && carbs >= 0 && Number.isFinite(fat) && fat >= 0 && Number.isFinite(sodium) && sodium >= 0;\n\nreturn [{\n  json: {\n    valid: valid,\n    reason: valid ? '' : 'The amount could not be read as a positive number.',\n    name: String($input.first().json.name),\n    kcal: Number($input.first().json.kcal),\n    protein: Number($input.first().json.protein),\n    carbs: Number($input.first().json.carbs),\n    fat: Number($input.first().json.fat),\n    sodium: Number($input.first().json.sodium)\n  }\n}];"
+      },
+      "id": "a644887b-7053-4d6c-8463-a6afaccb63c6",
+      "name": "Validation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        224
+      ],
+      "notes": "YOUR TURN, Activity 4. The amount check is written. The txn_id is not. Until it is filled in this node throws, on purpose."
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Validation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update row in sheet": {
+      "main": [
+        []
+      ]
+    },
+    "If valid": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rejected",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validation": {
+      "main": [
+        [
+          {
+            "node": "If valid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "be9624a0-20b9-4a71-94a1-5dba8d4e65cb",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "3c95828930171c93c1327a2a5d826e9254c57f04ecc606f44fb6158c309f87ac"
+  },
+  "nodeGroups": [],
+  "id": "DkBERuMgQdmEmC0E",
+  "tags": []
+}

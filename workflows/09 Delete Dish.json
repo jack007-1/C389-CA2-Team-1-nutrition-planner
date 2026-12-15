@@ -1,0 +1,159 @@
+{
+  "name": "09 Delete Dish",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "delete",
+        "documentId": {
+          "__rl": true,
+          "value": "17f-s2qPJaDrmCsm1bnkN1vv7QS81gMFnU-gMj4Zv3bY",
+          "mode": "list",
+          "cachedResultName": "C389 P2 Finance Tracker CA2 Team 1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17f-s2qPJaDrmCsm1bnkN1vv7QS81gMFnU-gMj4Zv3bY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1776835883,
+          "mode": "list",
+          "cachedResultName": "food_ref",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17f-s2qPJaDrmCsm1bnkN1vv7QS81gMFnU-gMj4Zv3bY/edit#gid=1776835883"
+        },
+        "startIndex": "={{ $json.row_number }}"
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -112,
+        -144
+      ],
+      "id": "f4577a21-7531-4adc-b425-beeef1ec0596",
+      "name": "Delete rows or columns from sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Si9t80WirAHMwiks",
+          "name": "Google Sheets (25022342@myrp.edu.sg)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "name"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -784,
+        -144
+      ],
+      "id": "43ecc12f-1191-4c58-8bc0-9cd934d6964e",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "17f-s2qPJaDrmCsm1bnkN1vv7QS81gMFnU-gMj4Zv3bY",
+          "mode": "list",
+          "cachedResultName": "C389 P2 Finance Tracker",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17f-s2qPJaDrmCsm1bnkN1vv7QS81gMFnU-gMj4Zv3bY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1776835883,
+          "mode": "list",
+          "cachedResultName": "food_ref",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17f-s2qPJaDrmCsm1bnkN1vv7QS81gMFnU-gMj4Zv3bY/edit#gid=1776835883"
+        },
+        "options": {}
+      },
+      "id": "24f8bf05-16f8-40a5-913d-09e5a2fd9763",
+      "name": "Get row(s) in sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -560,
+        -144
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Si9t80WirAHMwiks",
+          "name": "Google Sheets (25022342@myrp.edu.sg)"
+        }
+      },
+      "notes": "Pick your own spreadsheet in Document."
+    },
+    {
+      "parameters": {
+        "jsCode": "for (const item of $input.all()) {\n  if (item.json.name == $('When Executed by Another Workflow').first().json.name) {\n    const row_number = item.json.row_number;\n    return [{\n      json: {\n        \"row_number\": row_number\n      }\n    }];\n  }\n}"
+      },
+      "id": "dcdb65d1-01ec-4704-9102-bc140654a35d",
+      "name": "Code in JavaScript",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -336,
+        -144
+      ],
+      "notes": "Deliberately strict. A description that matches nothing, or matches different entries, returns without deleting anything. Copies of one entry, which share a txn_id, count as one, and the most recent copy is the one removed."
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Delete rows or columns from sheet": {
+      "main": [
+        []
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Delete rows or columns from sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "3a57ffb2-75c4-4d5f-8410-dea3d8d81c3a",
+  "meta": {
+    "instanceId": "3c95828930171c93c1327a2a5d826e9254c57f04ecc606f44fb6158c309f87ac"
+  },
+  "nodeGroups": [],
+  "id": "hBpLqTfK2wL9LMvg",
+  "tags": []
+}
