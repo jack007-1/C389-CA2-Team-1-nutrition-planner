@@ -462,6 +462,7 @@
 
   function switchTab(tabName) {
     state.activeTab = tabName;
+    if (window.gymBuddy) window.gymBuddy.setTab(tabName);
     placeChatCard(tabName);
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       const match = btn.dataset.tab === tabName;
@@ -499,6 +500,22 @@
     btn.addEventListener("click", () => switchTab(btn.dataset.gotoTab));
   });
   document.getElementById("header-profile-btn").addEventListener("click", () => switchTab("profile"));
+
+  // Dark / light switch (saved in this browser)
+  const themeBtn = document.getElementById("theme-toggle-btn");
+  function syncThemeLabel() {
+    const dark = document.documentElement.classList.contains("dark");
+    themeBtn.querySelector(".theme-label").textContent = dark ? "Light" : "Dark";
+    themeBtn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+  }
+  if (themeBtn) {
+    syncThemeLabel();
+    themeBtn.addEventListener("click", () => {
+      const dark = document.documentElement.classList.toggle("dark");
+      try { localStorage.setItem("ca2_theme", dark ? "dark" : "light"); } catch (_) {}
+      syncThemeLabel();
+    });
+  }
 
   // Phone bottom tab bar
   function setBottomNavActive(key) {
@@ -776,7 +793,7 @@
     const clamped = Math.max(0, Math.min(100, pct));
     circleEl.style.strokeDasharray = circ.toFixed(2);
     circleEl.style.strokeDashoffset = (circ * (1 - clamped / 100)).toFixed(2);
-    if (color) circleEl.setAttribute("stroke", color);
+    if (color) circleEl.style.stroke = color;
   }
 
   // Friendly labels for the meals tab codes (data values stay the same)
@@ -810,7 +827,7 @@
     const priceText =
       m.price_sgd !== "" && m.price_sgd !== null && m.price_sgd !== undefined
         ? `<span class="meal-price">${fmtMoney(m.price_sgd)}</span>`
-        : `<span class="meal-price" style="color:var(--ink-3);">no price</span>`;
+        : `<span class="meal-price" style="color:var(--ink);">no price</span>`;
     const actions = withActions
       ? `<div class="meal-actions">
            <button type="button" class="btn btn-sm" data-edit-meal="${esc(m.meal_id)}">Edit</button>
@@ -876,8 +893,10 @@
     const remaining = goalKcal - eatenKcal;
     const pct = goalKcal > 0 ? Math.round((eatenKcal / goalKcal) * 100) : 0;
 
-    const ringColor = eatenKcal > goalKcal ? "#b91c1c" : pct >= 80 ? "#a15c07" : "#09090b";
+    const ringColor = "var(--ink)";
     setRing(document.getElementById("home-cal-ring"), pct, ringColor);
+    window.__buddyPct = pct;
+    if (window.gymBuddy) window.gymBuddy.update(pct);
 
     document.getElementById("home-cal-left").textContent = fmtNum(Math.abs(remaining));
     document.getElementById("home-cal-left-label").textContent =
@@ -1293,7 +1312,7 @@
             <div>
               <div class="spending-head tabular" style="margin-bottom:5px; font-size:0.82rem;">
                 <span><strong>${fmtNum(kcal)}</strong> / ${fmtNum(goalKcal)} kcal</span>
-                <span class="mono" style="color:${overCost > 0 ? "var(--danger)" : "var(--ink-2)"};">${fmtMoney(cost)} / ${fmtMoney(DAILY_FOOD_BUDGET_SGD)}</span>
+                <span class="mono" style="color:${overCost > 0 ? "var(--danger)" : "var(--ink)"};">${fmtMoney(cost)} / ${fmtMoney(DAILY_FOOD_BUDGET_SGD)}</span>
               </div>
               <div class="progress-track" style="height:6px;">
                 <div class="progress-fill ${fillClass}" style="width:${pct}%;"></div>
@@ -1872,7 +1891,7 @@
       const prog = data.progress || { available: false };
       const pct = prog.available && prog.percent_of_goal !== null ? Math.round(prog.percent_of_goal) : 0;
       const ringColor =
-        prog.status === "over_goal" ? "#b91c1c" : prog.status === "near_goal" ? "#a15c07" : "#09090b";
+        "var(--ink)";
       const dashOffset = (263.89 * (1 - Math.max(0, Math.min(100, pct)) / 100)).toFixed(2);
 
       viewBox.innerHTML = `
@@ -1886,7 +1905,7 @@
               <svg class="ring-svg" viewBox="0 0 100 100">
                 <circle class="ring-bg" cx="50" cy="50" r="42" stroke-width="7.5"></circle>
                 <circle class="ring-fg" cx="50" cy="50" r="42" stroke-width="7.5"
-                  stroke="${ringColor}" stroke-dasharray="263.89" stroke-dashoffset="${dashOffset}"></circle>
+                  style="stroke: ${ringColor};" stroke-dasharray="263.89" stroke-dashoffset="${dashOffset}"></circle>
               </svg>
               <div class="ring-center tabular">
                 <span>${pct}%</span>

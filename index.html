@@ -6,28 +6,735 @@
   <title>Meal &amp; Spending Assistant — C389 Team 2</title>
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@n8n/chat@1.41.4/dist/style.css" />
+  <!-- MONO.LOG fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" />
   <link rel="stylesheet" href="styles.css" />
+  <script>
+    // Apply the saved theme before the page paints (dark is the default)
+    (function () {
+      var t = "dark";
+      try { t = localStorage.getItem("ca2_theme") || "dark"; } catch (e) {}
+      if (t === "dark") document.documentElement.classList.add("dark");
+    })();
+  </script>
 </head>
 <body>
+  <!-- Cover page: a scroll story (see the "story" section), then a summary of the features.
+       Press and hold at the end of the story to enter, or press Skip.
+       Shown once per browser session (add ?welcome=1 to the address to see it again). -->
+  <div class="welcome-screen" id="welcome-screen" role="dialog" aria-label="Welcome">
+   <!-- Scroll story: the screen stays pinned and scrolling plays the scenes.
+        1 hawker centre + title, 2 Gym Buddy walks in and lunch lands,
+        3 tap the food to feed him (calories add up), 4 your turn: hold to enter.
+        Pictures: welcome/story/ (made with Gemini), Gym Buddy: sprites/ -->
+   <section class="story" id="story" aria-label="Intro">
+    <!-- "magnet" stops: scrolling always settles on one of these scenes, never halfway -->
+    <i class="st-snap" style="--at: 0"></i>
+    <i class="st-snap" style="--at: 0.4"></i>
+    <i class="st-snap" style="--at: 0.93"></i>
+    <div class="story-sticky">
+     <div class="st-stage" id="st-stage">
+      <img class="st-bg" src="welcome/story/hawker.webp" alt="" draggable="false" />
+      <div class="st-buddy-clip">
+       <div class="st-buddy-walk" id="st-buddy-walk">
+        <img class="st-buddy" id="st-buddy" src="sprites/stand.png" alt="Gym Buddy" draggable="false" />
+       </div>
+      </div>
+      <div class="st-plate" id="st-plate">
+       <img src="welcome/story/plate-empty.webp" alt="" draggable="false" />
+       <canvas id="st-food" width="800" height="586" tabindex="0" role="button" aria-label="Plate of chicken rice. Press to feed Gym Buddy a spoonful."></canvas>
+      </div>
+     </div>
+
+     <h1 class="st-title" id="st-title">Eat to your <i>goal</i>.</h1>
+     <p class="st-meter" id="st-meter" aria-live="polite">Lunch &middot; <b id="st-kcal">0</b> / 600 kcal</p>
+     <img class="st-spoon" id="st-spoon" src="welcome/story/spoon.webp" alt="" draggable="false" />
+     <div id="st-tags" aria-hidden="true"></div>
+     <button type="button" class="st-redo" id="st-redo" hidden>Another plate</button>
+
+     <div class="st-end" id="st-end">
+      <h2 class="st-end-title">Your <i>turn</i>.</h2>
+      <p>Log meals, plan the week, stay on budget.</p>
+      <div class="st-end-row">
+       <!-- Gym Buddy flexes while you hold, or when you tap him -->
+       <button type="button" class="cover-buddy" id="cover-buddy" aria-label="Gym Buddy">
+        <img src="sprites/stand.png" alt="" width="280" height="400" />
+       </button>
+       <div class="hold-wrap">
+         <button type="button" class="hold-btn" id="hold-btn" aria-label="Press and hold to enter">
+           <svg class="hold-ring" viewBox="0 0 100 100" aria-hidden="true">
+             <circle class="hold-ring-bg" cx="50" cy="50" r="46"></circle>
+             <circle class="hold-ring-fg" id="hold-ring-fg" cx="50" cy="50" r="46"></circle>
+           </svg>
+           <span class="hold-label">HOLD</span>
+         </button>
+         <p class="hold-hint">Press &amp; hold to start</p>
+       </div>
+      </div>
+      <a class="st-more" href="#welcome-more" id="st-more">
+       <span>Know more</span>
+       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" /></svg>
+      </a>
+     </div>
+
+     <div class="st-caption hide" id="st-caption"></div>
+     <div class="st-wipe" id="st-wipe"></div>
+     <a class="scroll-hint" href="#welcome-more" id="scroll-hint">
+      <span>Scroll</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" /></svg>
+     </a>
+    <div class="welcome-brand">
+      <strong>Meal &amp; Spending Assistant</strong>
+      <span>C389 CA2 &middot; Team 2</span>
+    </div>
+
+     <div class="st-bar"><div id="st-bar"></div></div>
+    </div>
+   </section>
+
+    <!-- Feature summary (filled in with pictures and animation in step 2) -->
+    <section class="welcome-more" id="welcome-more" aria-label="What the app does">
+      <p class="wm-kicker">What it does</p>
+      <h2 class="wm-title">Plan, prep and track your meals and food money, in one place.</h2>
+      <ul class="wm-list">
+        <li><a href="#wf-chat">Log meals by chat</a></li>
+        <li><a href="#wf-snap">Snap food &amp; receipts</a></li>
+        <li><a href="#wf-today">Today dashboard</a></li>
+        <li><a href="#wf-budget">Food budgets</a></li>
+        <li><a href="#wf-plan">Weekly meal plan</a></li>
+        <li><a href="#wf-reports">Reports &amp; map</a></li>
+      </ul>
+    </section>
+
+    <!-- Feature sections: pictures are real screenshots of this app with made-up sample data -->
+    <section class="wf wf-chat" id="wf-chat" data-buddy="stand" data-say="Just type what you ate!">
+      <div class="wf-text">
+        <span class="wf-num">01</span>
+        <h3>Log meals by chat</h3>
+        <p>Type &ldquo;chicken rice for lunch, $5&rdquo;. The assistant logs the meal, its calories and what you spent.</p>
+      </div>
+      <div class="wf-visual"><div class="wf-par">
+        <div class="chat-mock" aria-hidden="true">
+          <div class="cm-head"><span class="cm-dot"></span> Assistant</div>
+          <p class="cm-msg me">Chicken rice for lunch, $5</p>
+          <p class="cm-msg bot typing"><i></i><i></i><i></i></p>
+          <p class="cm-msg bot">Logged lunch: Chicken rice &middot; about 600 kcal &middot; $5.00</p>
+          <p class="cm-msg me">How much did I spend on food this month?</p>
+          <p class="cm-msg bot">$198.40 of your $220.00 food budget. You&rsquo;re at 90%.</p>
+        </div>
+      </div></div>
+    </section>
+
+    <section class="wf wf-snap flip" id="wf-snap" data-buddy="flex" data-say="Snap it. Done.">
+      <div class="wf-text">
+        <span class="wf-num">02</span>
+        <h3>Snap food &amp; receipts</h3>
+        <p>Send a food photo to get its nutrition, or a receipt or menu photo to pull out the items and prices.</p>
+      </div>
+      <div class="wf-visual"><div class="wf-par">
+        <img class="shot" src="welcome/shots/meals.jpg" alt="Meals list in the app" loading="lazy" width="1332" height="600" />
+        <div class="receipt" aria-hidden="true">
+          <b>KOPITIAM</b>
+          <span><em>Yong Tau Foo</em><em>$5.50</em></span>
+          <span><em>Kopi O Kosong</em><em>$1.40</em></span>
+          <span class="rt"><em>TOTAL</em><em>$6.90</em></span>
+          <i class="scan"></i>
+        </div>
+      </div></div>
+    </section>
+
+    <section class="wf wf-today" id="wf-today" data-buddy="flex" data-say="That&rsquo;s me in the header!">
+      <div class="wf-text">
+        <span class="wf-num">03</span>
+        <h3>Your day at a glance</h3>
+        <p>Calories left, protein, carbs and fat, and what you spent today. Gym Buddy gets skinny, fit or chubby with what you eat.</p>
+        <p class="wf-stat"><strong data-count="1180">0</strong> kcal left today</p>
+      </div>
+      <div class="wf-visual"><div class="wf-par">
+        <img class="shot" src="welcome/shots/calories.jpg" alt="Today&rsquo;s calories card in the app" loading="lazy" width="1332" height="808" />
+      </div></div>
+    </section>
+
+    <section class="wf wf-budget flip" id="wf-budget" data-buddy="carry_a" data-say="Don&rsquo;t blow the budget!">
+      <div class="wf-text">
+        <span class="wf-num">04</span>
+        <h3>Stay within budget</h3>
+        <p>Set monthly limits for each category. You get warnings at 80% and 100%, plus advice based on your real numbers.</p>
+        <div class="wf-bar"><span style="--to: 80%"></span></div>
+        <p class="wf-stat"><strong data-count="80">0</strong>% of $480 used this month</p>
+      </div>
+      <div class="wf-visual"><div class="wf-par">
+        <img class="shot" src="welcome/shots/budgets.jpg" alt="Monthly budgets in the app" loading="lazy" width="2484" height="1192" />
+        <img class="shot shot-small" src="welcome/shots/spending.jpg" alt="" loading="lazy" width="1332" height="354" />
+      </div></div>
+    </section>
+
+    <section class="wf wf-plan" id="wf-plan" data-buddy="stand" data-say="Plan it, then eat it.">
+      <div class="wf-text">
+        <span class="wf-num">05</span>
+        <h3>Plan your week</h3>
+        <p>Plan each day&rsquo;s meals against your calorie goal and daily food budget. Days that go over are flagged.</p>
+        <p class="wf-stat"><strong data-count="5">0</strong> of 7 days on target</p>
+      </div>
+      <div class="wf-visual"><div class="wf-par">
+        <img class="shot" src="welcome/shots/plan.jpg" alt="Weekly meal planner in the app" loading="lazy" width="2484" height="1200" />
+      </div></div>
+    </section>
+
+    <section class="wf wf-reports flip" id="wf-reports" data-buddy="carry_b" data-say="Look at those charts!">
+      <div class="wf-text">
+        <span class="wf-num">06</span>
+        <h3>Reports &amp; nearby food</h3>
+        <p>Compare this month with last month in charts, and find healthier places to eat near you on the map.</p>
+      </div>
+      <div class="wf-visual"><div class="wf-par">
+        <img class="shot" src="welcome/shots/reports.jpg" alt="Monthly finance report in the app" loading="lazy" width="2484" height="1760" />
+        <div class="map-mock" aria-hidden="true">
+          <i class="pin p1"></i><i class="pin p2"></i><i class="pin p3"></i>
+          <span class="mm-tag">Healthier pick &middot; 350 m</span>
+        </div>
+      </div></div>
+    </section>
+
+    <!-- Gym Buddy follows you down the page and reacts to each section -->
+    <div class="wm-buddy" id="wm-buddy" aria-hidden="true">
+      <span class="wmb-say"></span>
+      <img src="sprites/stand.png" alt="" width="56" height="80" />
+    </div>
+
+    <button type="button" class="welcome-skip" id="welcome-skip">Skip</button>
+  </div>
+  <script>
+    // Runs before the rest of the page so the intro never flashes on repeat visits.
+    (function () {
+      var el = document.getElementById("welcome-screen");
+      var KEY = "ca2_welcome_seen";
+      var force = /[?&]welcome=1/.test(location.search);
+      var seen = false;
+      try { seen = sessionStorage.getItem(KEY) === "1"; } catch (e) {}
+      if (seen && !force) { el.remove(); return; }
+      document.documentElement.classList.add("welcome-open");
+
+      // Hide a panel's video if its file is missing, so the drawn placeholder shows
+      el.querySelectorAll(".cp-video").forEach(function (v) {
+        v.addEventListener("error", function () { v.remove(); });
+        v.addEventListener("loadeddata", function () { v.classList.add("is-ready"); });
+      });
+
+      var btn = document.getElementById("hold-btn");
+      var ring = document.getElementById("hold-ring-fg");
+      var CIRC = 2 * Math.PI * 46;
+      var HOLD_MS = 1100;
+      var startAt = 0, raf = 0, progress = 0, done = false;
+      ring.style.strokeDasharray = CIRC;
+      ring.style.strokeDashoffset = CIRC;
+
+      var videos = el.querySelectorAll(".cp-video");
+      var coverBuddy = document.getElementById("cover-buddy").querySelector("img");
+      var flexTimer = 0;
+      function buddyPose(name) {
+        var src = "sprites/" + name + ".png";
+        if (coverBuddy.getAttribute("src") !== src) coverBuddy.setAttribute("src", src);
+      }
+      document.getElementById("cover-buddy").addEventListener("click", function () {
+        buddyPose("flex");
+        clearTimeout(flexTimer);
+        flexTimer = setTimeout(function () { if (progress < 0.3) buddyPose("stand"); }, 1200);
+      });
+      function draw(p) {
+        // Gym Buddy flexes once you're holding for a bit
+        buddyPose(p > 0.3 ? "flex" : "stand");
+        ring.style.strokeDashoffset = CIRC * (1 - p);
+        el.style.setProperty("--hold", p.toFixed(3));
+        // videos speed up while you hold
+        videos.forEach(function (v) { try { v.playbackRate = 1 + p * 1.5; } catch (e) {} });
+      }
+      function tick() {
+        progress = Math.min(1, (performance.now() - startAt) / HOLD_MS);
+        draw(progress);
+        if (progress >= 1) { enter(); return; }
+        raf = requestAnimationFrame(tick);
+      }
+      function begin(e) {
+        if (done) return;
+        if (e) e.preventDefault();
+        btn.classList.add("is-holding");
+        startAt = performance.now() - progress * HOLD_MS;
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(tick);
+      }
+      function release() {
+        if (done) return;
+        btn.classList.remove("is-holding");
+        cancelAnimationFrame(raf);
+        // let the ring drain back smoothly
+        var from = progress, t0 = performance.now();
+        (function drain() {
+          if (done || btn.classList.contains("is-holding")) return;
+          progress = Math.max(0, from - (performance.now() - t0) / 400);
+          draw(progress);
+          if (progress > 0) raf = requestAnimationFrame(drain);
+        })();
+      }
+      function enter() {
+        if (done) return;
+        done = true;
+        cancelAnimationFrame(raf);
+        draw(1);
+        try { sessionStorage.setItem(KEY, "1"); } catch (e) {}
+        // drop ?welcome=1 from the address so a refresh goes straight to the app
+        if (force) { try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {} }
+        el.classList.add("is-leaving");
+        document.documentElement.classList.remove("welcome-open");
+        setTimeout(function () { el.remove(); }, 1000);
+      }
+
+      btn.addEventListener("pointerdown", begin);
+      btn.addEventListener("pointerup", release);
+      btn.addEventListener("pointerleave", release);
+      btn.addEventListener("pointercancel", release);
+      btn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+      // Keyboard: hold Space or Enter
+      btn.addEventListener("keydown", function (e) {
+        if ((e.key === " " || e.key === "Enter") && !e.repeat) begin(e);
+      });
+      btn.addEventListener("keyup", function (e) {
+        if (e.key === " " || e.key === "Enter") release();
+      });
+      document.getElementById("welcome-skip").addEventListener("click", enter);
+      // chips jump to their section
+      el.querySelectorAll('.wm-list a').forEach(function (a) {
+        a.addEventListener("click", function (e) {
+          e.preventDefault();
+          var s = document.querySelector(a.getAttribute("href"));
+          if (s) s.scrollIntoView({ behavior: "smooth" });
+        });
+      });
+
+      // Feature sections: reveal when scrolled into view, count numbers up,
+      // a little parallax on the pictures, and Gym Buddy changes pose per section
+      (function () {
+        var sections = el.querySelectorAll(".wf");
+        var buddy = document.getElementById("wm-buddy");
+        var bImg = buddy.querySelector("img"), bSay = buddy.querySelector(".wmb-say");
+        var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        function countUp(n) {
+          var to = Number(n.getAttribute("data-count")) || 0;
+          if (still) { n.textContent = to.toLocaleString(); return; }
+          var t0 = performance.now();
+          (function step(now) {
+            var p = Math.min(1, (now - t0) / 1200);
+            n.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))).toLocaleString();
+            if (p < 1) requestAnimationFrame(step);
+          })(t0);
+        }
+        if (!("IntersectionObserver" in window)) {
+          sections.forEach(function (s) { s.classList.add("in-view"); });
+          return;
+        }
+        var io = new IntersectionObserver(function (entries) {
+          entries.forEach(function (en) {
+            if (!en.isIntersecting) return;
+            var s = en.target;
+            if (!s.classList.contains("in-view")) {
+              s.classList.add("in-view");
+              s.querySelectorAll("[data-count]").forEach(countUp);
+            }
+          });
+        }, { root: el, threshold: 0.3 });
+        sections.forEach(function (s) { io.observe(s); });
+
+        var current = null, ticking = false;
+        function onScroll() {
+          ticking = false;
+          var vh = el.clientHeight, mid = vh / 2, active = null;
+          sections.forEach(function (s) {
+            var r = s.getBoundingClientRect();
+            if (r.top < mid && r.bottom > mid) active = s;
+            if (!still) {
+              var p = ((r.top + r.height / 2) - mid) / vh; // -1 .. 1 around the middle
+              s.style.setProperty("--p", Math.max(-1, Math.min(1, p)).toFixed(3));
+            }
+          });
+          buddy.classList.toggle("show", !!active);
+          if (active && active !== current) {
+            current = active;
+            bImg.src = "sprites/" + (active.getAttribute("data-buddy") || "stand") + ".png";
+            bSay.textContent = active.getAttribute("data-say") || "";
+            buddy.classList.remove("hop"); void buddy.offsetWidth; buddy.classList.add("hop");
+          }
+        }
+        el.addEventListener("scroll", function () {
+          if (!ticking) { ticking = true; requestAnimationFrame(onScroll); }
+        }, { passive: true });
+        onScroll();
+      })();
+
+      document.getElementById("scroll-hint").addEventListener("click", function (e) {
+        e.preventDefault();
+        el.scrollBy({ top: el.clientHeight * 0.9, behavior: "smooth" });
+      });
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape") enter(); });
+      // focus the cover so arrow keys / Page Down scroll the story
+      el.tabIndex = -1;
+      try { el.focus({ preventScroll: true }); } catch (e) {}
+
+      // ================= Scroll story =================
+      (function () {
+        var $ = function (id) { return document.getElementById(id); };
+        var story = $("story"), stage = $("st-stage"), title = $("st-title");
+        var walk = $("st-buddy-walk"), buddy = $("st-buddy"), plate = $("st-plate");
+        var canvas = $("st-food"), spoon = $("st-spoon"), tags = $("st-tags"), redo = $("st-redo");
+        var meter = $("st-meter"), kcalEl = $("st-kcal"), endEl = $("st-end");
+        var cap = $("st-caption"), wipe = $("st-wipe"), hint = $("scroll-hint"), bar = $("st-bar");
+        var brand = el.querySelector(".story-sticky .welcome-brand");
+        var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var KCAL = 600;
+
+        var clamp = function (v, a, b) { return Math.min(b === undefined ? 1 : b, Math.max(a || 0, v)); };
+        var range = function (p, a, b) { return clamp((p - a) / (b - a)); };
+        var ease = function (t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; };
+        var bounce = function (t) { var c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+        function show(node, o) {
+          node.style.opacity = o;
+          node.style.visibility = o > 0.01 ? "visible" : "hidden";
+          node.style.pointerEvents = o > 0.6 ? "auto" : "none";
+        }
+        function setSprite(name) {
+          var src = "sprites/" + name + ".png";
+          if (buddy.getAttribute("src") !== src) buddy.setAttribute("src", src);
+        }
+        ["eat", "carry_a", "carry_b", "flex"].forEach(function (n) { new Image().src = "sprites/" + n + ".png"; });
+
+        // mouse depth
+        var mx = 0, my = 0, tmx = 0, tmy = 0;
+        el.addEventListener("pointermove", function (e) {
+          tmx = (e.clientX / innerWidth) * 2 - 1;
+          tmy = (e.clientY / innerHeight) * 2 - 1;
+        });
+
+        // captions
+        var capText = null;
+        function setCaption(text) {
+          if (text === capText) return;
+          capText = text;
+          cap.classList.add("hide");
+          if (!text) return;
+          setTimeout(function () { if (capText === text) { cap.textContent = text; cap.classList.remove("hide"); } }, 180);
+        }
+
+        // ---------- the plate: full food on a canvas over the empty plate ----------
+        var ctx = canvas.getContext("2d", { willReadFrequently: true });
+        var W = canvas.width, H = canvas.height, STEP = 4;
+        var full = new Image(), empty = new Image(), loaded = 0;
+        var foodMask = null, foodTotal = 0, eaten = 0, remain = 1, busy = false, finished = false;
+        full.onload = empty.onload = function () { if (++loaded === 2) setupPlate(); };
+        full.src = "welcome/story/plate-full.webp";
+        empty.src = "welcome/story/plate-empty.webp";
+        function setupPlate() {
+          // food = where the full plate looks different from the empty plate
+          var off = document.createElement("canvas"); off.width = W; off.height = H;
+          var o = off.getContext("2d");
+          o.drawImage(empty, 0, 0, W, H); var e = o.getImageData(0, 0, W, H).data;
+          o.clearRect(0, 0, W, H); o.drawImage(full, 0, 0, W, H); var f = o.getImageData(0, 0, W, H).data;
+          foodMask = [];
+          for (var y = 0; y < H; y += STEP) for (var x = 0; x < W; x += STEP) {
+            var i = (y * W + x) * 4;
+            var d = Math.abs(f[i] - e[i]) + Math.abs(f[i + 1] - e[i + 1]) + Math.abs(f[i + 2] - e[i + 2]);
+            if (f[i + 3] > 200 && d > 70) { foodMask.push(x, y); }
+          }
+          foodTotal = foodMask.length / 2;
+          resetPlate();
+        }
+        function resetPlate() {
+          ctx.globalCompositeOperation = "source-over";
+          ctx.clearRect(0, 0, W, H);
+          ctx.drawImage(full, 0, 0, W, H);
+          canvas.style.opacity = 1;
+          eaten = 0; remain = 1; finished = false; busy = false;
+          kcalEl.textContent = "0";
+          redo.hidden = true;
+        }
+        // share of the food still on the plate (0..1), optionally only near a point
+        function foodLeft(cx, cy, r) {
+          var d = ctx.getImageData(0, 0, W, H).data, n = 0;
+          for (var k = 0; k < foodMask.length; k += 2) {
+            var x = foodMask[k], y = foodMask[k + 1];
+            if (r && (x - cx) * (x - cx) + (y - cy) * (y - cy) > r * r) continue;
+            if (d[(y * W + x) * 4 + 3] > 128) n++;
+          }
+          return n;
+        }
+        function biteHole(cx, cy) {
+          ctx.globalCompositeOperation = "destination-out";
+          for (var k = 0; k < 5; k++) {
+            var bx = cx + (Math.random() - 0.5) * 80, by = cy + (Math.random() - 0.5) * 56, r = 80 + Math.random() * 24;
+            var g = ctx.createRadialGradient(bx, by, r * 0.55, bx, by, r);
+            g.addColorStop(0, "rgba(0,0,0,1)"); g.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.globalCompositeOperation = "source-over";
+        }
+        function tag(text, x, y) {
+          var t = document.createElement("span");
+          t.className = "st-tag"; t.textContent = text;
+          t.style.left = x + "px"; t.style.top = y + "px";
+          tags.appendChild(t);
+          setTimeout(function () { t.remove(); }, 1300);
+        }
+        function chew(pose) {
+          setSprite(pose || "eat");
+          buddy.classList.remove("chew"); void buddy.offsetWidth; buddy.classList.add("chew");
+          clearTimeout(chew.t);
+          chew.t = setTimeout(function () { buddy.classList.remove("chew"); if (!finished) setSprite("stand"); }, 1000);
+        }
+
+        function bite(clientX, clientY) {
+          if (busy || finished || !foodMask) return;
+          var r = canvas.getBoundingClientRect();
+          var cx = (clientX - r.left) / r.width * W, cy = (clientY - r.top) / r.height * H;
+          if (foodLeft(cx, cy, 100) < 12) {
+            setCaption("Tap where the food is.");
+            setTimeout(function () { if (capText === "Tap where the food is.") capText = null; }, 1600);
+            return;
+          }
+          busy = true;
+          var before = remain;
+          biteHole(cx, cy);
+          remain = foodLeft() / foodTotal;
+          var add = Math.max(10, Math.round(KCAL * (before - remain)));
+          var last = remain < 0.12;
+          if (last) add = KCAL - eaten;
+          eaten = Math.min(KCAL, eaten + add);
+
+          // spoon: rises out of the plate full, then flies to Gym Buddy's mouth
+          var sr = el.querySelector(".story-sticky").getBoundingClientRect();
+          var sw = spoon.offsetWidth, sh = spoon.offsetHeight;
+          var AX = 0.32, AY = 0.66;                 // food on the spoon, as a share of the picture
+          var b = buddy.getBoundingClientRect();
+          var mxp = b.left + b.width * 0.47 - sr.left, myp = b.top + b.height * 0.3 - sr.top;
+          var px = clientX - sr.left, py = clientY - sr.top;
+          var at = function (x, y, rot, s) { return "translate(" + (x - sw * AX) + "px," + (y - sh * AY) + "px) rotate(" + rot + "deg) scale(" + s + ")"; };
+          var dur = still ? 500 : 1000;
+          spoon.animate([
+            { transform: at(px, py + 24, 8, 0.9), opacity: 0 },
+            { transform: at(px, py - 10, -4, 1), opacity: 1, offset: 0.22 },
+            { transform: at((px + mxp) / 2, Math.min(py, myp) - 70, -18, 1), opacity: 1, offset: 0.55 },
+            { transform: at(mxp, myp, -28, 0.95), opacity: 1, offset: 0.82 },
+            { transform: at(mxp, myp, -28, 0.6), opacity: 0 }
+          ], { duration: dur, easing: "ease-in-out", fill: "forwards" });
+          tag("+" + add + " kcal", px, py - 20);
+          setTimeout(function () {
+            chew();
+            kcalEl.textContent = eaten;
+            busy = false;
+            if (last) done();
+          }, dur * 0.82);
+        }
+        function done() {
+          finished = true;
+          canvas.style.opacity = 0;          // clears the last crumbs of food
+          setSprite("flex");
+          buddy.classList.add("chew");
+          setCaption("Lunch logged: 600 kcal, $5.00. That's how easy it is.");
+          setTimeout(function () { buddy.classList.remove("chew"); }, 900);
+          redo.hidden = false;
+        }
+        canvas.addEventListener("click", function (e) { bite(e.clientX, e.clientY); });
+        canvas.addEventListener("keydown", function (e) {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          e.preventDefault();
+          // keyboard: take a spoonful from a random spot that still has food
+          if (!foodMask) return;
+          var d = ctx.getImageData(0, 0, W, H).data, left = [];
+          for (var k = 0; k < foodMask.length; k += 2) if (d[(foodMask[k + 1] * W + foodMask[k]) * 4 + 3] > 128) left.push(k);
+          if (!left.length) return;
+          var k2 = left[Math.floor(Math.random() * left.length)], r = canvas.getBoundingClientRect();
+          bite(r.left + foodMask[k2] / W * r.width, r.top + foodMask[k2 + 1] / H * r.height);
+        });
+        redo.addEventListener("click", function () { resetPlate(); setSprite("stand"); capText = null; });
+
+        // ---------- scroll timeline ----------
+        var CAPTIONS = [
+          [0.0, 0.08, "Lunchtime at the hawker centre."],
+          [0.08, 0.26, "Gym Buddy is hungry\u2026"],
+          [0.26, 0.34, "Chicken rice. Nice."],
+          [0.34, 0.84, "Tap the food to feed him. Every spoonful is counted."]
+        ];
+        function progress() {
+          var r = story.getBoundingClientRect();
+          // the last screen of the story is when the next page slides over it, so leave it out
+          return clamp(-r.top / (story.offsetHeight - 2 * el.clientHeight));
+        }
+        function frame() {
+          if (!el.isConnected) return;
+          if (!still) { mx += (tmx - mx) * 0.08; my += (tmy - my) * 0.08; }
+          var p = progress(), phone = innerWidth < 700;
+
+          // scene 1-2: zoom towards the table
+          var zoom = 1 + (phone ? 0.08 : 0.22) * ease(range(p, 0.2, 0.38));
+          stage.style.transform = "translate(-50%,-50%) translate(" + (mx * -12) + "px," + (my * -8) + "px) scale(" + zoom + ")";
+          var tOut = range(p, 0.05, 0.2);
+          title.style.transform = "translate(" + (mx * -22) + "px," + (my * -10 - tOut * innerHeight * 0.3) + "px)";
+          title.style.opacity = 1 - tOut;
+
+          // Gym Buddy walks in from the right (step frames follow your scroll)
+          var w = ease(range(p, 0.07, 0.25));
+          walk.style.transform = "translateX(" + ((1 - w) * 120) + "vw)";
+          if (w > 0 && w < 1) setSprite(Math.floor(p * 90) % 2 ? "carry_a" : "carry_b");
+          else if (!busy && !buddy.classList.contains("chew") && !finished) setSprite("stand");
+
+          // lunch lands on the table
+          var d = range(p, 0.25, 0.33);
+          plate.style.transform = "translate(-50%,-50%) translateY(" + ((1 - bounce(d)) * -110) + "%)";
+          plate.style.opacity = d > 0 ? 1 : 0;
+
+          // scene 3: eating
+          var eating = p >= 0.33 && p < 0.84;
+          canvas.style.pointerEvents = eating ? "auto" : "none";
+          show(meter, range(p, 0.31, 0.35) * (1 - range(p, 0.82, 0.85)));
+          redo.style.visibility = eating ? "" : "hidden";
+
+          // scene 4: your turn
+          show(endEl, range(p, 0.85, 0.9));
+
+          // striped wipe into scene 4
+          var wp = Math.max(0, 1 - Math.abs(p - 0.865) / 0.03);
+          wipe.style.opacity = wp;
+          wipe.style.transform = "scaleY(" + (1 + wp * 0.2) + ") translateX(" + (wp * 30) + "px)";
+
+          var c = null;
+          for (var i = 0; i < CAPTIONS.length; i++) if (p >= CAPTIONS[i][0] && p < CAPTIONS[i][1]) c = CAPTIONS[i][2];
+          if (!(eating && (finished || capText === "Tap where the food is."))) setCaption(c);
+          hint.style.opacity = p < 0.02 ? 1 : 0;
+          // phones: the brand tag only shows on the first scene so it never covers the plate
+          if (brand) brand.style.opacity = !phone || p < 0.05 ? 1 : 0;
+          bar.style.width = (p * 100).toFixed(2) + "%";
+          requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+
+        // ---------- magnet: when you stop scrolling near a scene, glide slowly onto it ----------
+        var WAIT = 450;          // ms of no scrolling before it pulls
+        var NUDGE = 0.08;        // scroll this share of the screen away from a stop to move on to the next one
+        var idle = 0, gliding = false, touching = false, glideRaf = 0, lastStop = null;
+        function stops() {
+          var a = [];
+          el.querySelectorAll(".st-snap").forEach(function (m) { a.push(story.offsetTop + m.offsetTop); });
+          var vh = el.clientHeight;
+          el.querySelectorAll(".welcome-more, .wf").forEach(function (s) {
+            a.push(s.offsetTop);
+            // a section taller than the screen (phones) also gets a stop at its bottom
+            if (s.offsetHeight > vh + 2) a.push(s.offsetTop + s.offsetHeight - vh);
+          });
+          return a;
+        }
+        function stopGlide() { cancelAnimationFrame(glideRaf); gliding = false; }
+        function glide(to) {
+          var from = el.scrollTop, dist = to - from, t0 = performance.now();
+          var dur = still ? 300 : Math.min(1600, 900 + Math.abs(dist) * 1.5);
+          gliding = true;
+          (function step(now) {
+            if (!gliding) return;
+            var k = Math.min(1, (now - t0) / dur);
+            var e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;  // soft start and stop
+            el.scrollTop = from + dist * e;
+            if (k < 1) glideRaf = requestAnimationFrame(step); else { gliding = false; lastStop = to; }
+          })(t0);
+        }
+        function pull() {
+          if (touching || gliding || !el.isConnected) return;
+          var y = el.scrollTop, vh = el.clientHeight, best = null, d = Infinity, reading = false;
+          // inside a section taller than the screen you can read freely; no pull
+          el.querySelectorAll(".welcome-more, .wf").forEach(function (s) {
+            if (s.offsetHeight > vh + 2 && y > s.offsetTop + 2 && y < s.offsetTop + s.offsetHeight - vh - 2) reading = true;
+          });
+          if (reading) return;
+          var all = stops();
+          if (lastStop === null) {
+            all.forEach(function (s) { var dd = Math.abs(s - y); if (dd < d) { d = dd; lastStop = s; } });
+            d = Infinity;
+          }
+          var moved = y - lastStop;
+          if (Math.abs(moved) > vh * NUDGE) {
+            // you scrolled a bit: go on to the next stop that way (the one nearest to where you are)
+            all.forEach(function (s) {
+              if (moved > 0 ? s <= lastStop + 2 : s >= lastStop - 2) return;
+              var dd = Math.abs(s - y); if (dd < d) { d = dd; best = s; }
+            });
+          }
+          if (best === null) { best = lastStop; d = Math.abs(best - y); }   // only a nudge: settle back
+          if (d < 2) { lastStop = best; return; }
+          glide(best);
+        }
+        el.addEventListener("scroll", function () {
+          if (gliding) return;
+          clearTimeout(idle);
+          idle = setTimeout(pull, WAIT);
+        }, { passive: true });
+        // any new input from you cancels the glide, so it never fights you
+        ["wheel", "touchstart", "pointerdown", "keydown"].forEach(function (n) {
+          el.addEventListener(n, function () { stopGlide(); clearTimeout(idle); }, { passive: true });
+        });
+        document.getElementById("st-more").addEventListener("click", function (e) {
+          e.preventDefault();
+          glide(document.getElementById("welcome-more").offsetTop);
+        });
+        el.addEventListener("touchstart", function () { touching = true; }, { passive: true });
+        el.addEventListener("touchend", function () { touching = false; clearTimeout(idle); idle = setTimeout(pull, WAIT); }, { passive: true });
+      })();
+    })();
+  </script>
+
   <!-- Sticky Top Header & Underline Navigation -->
   <header class="site-header">
     <div class="header-inner">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 3a9 9 0 1 0 9 9" />
-            <path d="M12 7v5l3 2" />
-            <path d="M18 3v6" />
-            <path d="M21 6h-6" />
-          </svg>
-        </div>
         <div class="brand-text">
           <h1 class="brand-title">Meal &amp; Spending<span class="title-long"> Assistant</span></h1>
           <p class="brand-sub">Track meals, calories &amp; food spending</p>
         </div>
       </div>
 
+      <!-- Gym Buddy's room: he lives here (buddy.js adds him) -->
+      <div class="buddy-room" id="buddy-room">
+        <div class="br-label"><span id="buddy-status">Gym Buddy</span></div>
+
+        <!-- bed (mono line style) -->
+        <svg class="br-bed" viewBox="0 0 130 62" aria-hidden="true">
+          <defs>
+            <pattern id="br-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+              <rect width="2.2" height="5" fill="var(--ink)" />
+            </pattern>
+          </defs>
+          <g stroke="var(--ink)" stroke-width="2" fill="var(--surface)">
+            <rect x="2" y="6" width="10" height="54" />
+            <rect x="120" y="28" width="8" height="32" />
+            <rect x="12" y="40" width="108" height="10" />
+            <rect x="12" y="30" width="108" height="10" />
+            <rect x="16" y="22" width="26" height="9" rx="4" />
+            <rect x="48" y="26" width="72" height="15" fill="url(#br-hatch)" />
+          </g>
+          <g fill="var(--ink)"><rect x="12" y="50" width="5" height="10" /><rect x="115" y="50" width="5" height="10" /></g>
+        </svg>
+
+      </div>
+
       <div class="header-actions">
+        <a href="?welcome=1" class="util-btn cover-btn" id="cover-btn" title="Back to the cover page" aria-label="Back to the cover page">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7" /><path d="M5 10v10h14V10" /><path d="M10 20v-6h4v6" /></svg>
+          <span class="util-label">Cover</span>
+        </a>
+
+        <button type="button" class="util-btn theme-btn" id="theme-toggle-btn" title="Switch dark / light">
+
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 3v18" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" /></svg>
+
+          <span class="theme-label util-label">Light</span>
+
+        </button>
         <button type="button" class="btn btn-primary btn-sm desktop-quick-btn" id="header-quick-btn" title="Quick Log">
           + Quick Log
         </button>
@@ -119,7 +826,7 @@
                 <svg class="ring-svg" viewBox="0 0 100 100">
                   <circle class="ring-bg" cx="50" cy="50" r="42" stroke-width="7.5"></circle>
                   <circle class="ring-fg" id="home-cal-ring" cx="50" cy="50" r="42" stroke-width="7.5"
-                    stroke="#09090b" stroke-dasharray="263.89" stroke-dashoffset="263.89"></circle>
+                    style="stroke: var(--ink);" stroke-dasharray="263.89" stroke-dashoffset="263.89"></circle>
                 </svg>
                 <div class="ring-center tabular">
                   <span id="home-cal-pct">0%</span>
@@ -289,7 +996,7 @@
             <button type="button" class="day-arrow" id="rec-next-day" aria-label="Next day">&rsaquo;</button>
             <button type="button" class="btn btn-sm" id="rec-today-btn">Today</button>
           </div>
-          <div class="mono" style="color: var(--ink-2);">
+          <div class="mono" style="color: var(--ink);">
             <span id="rec-day-kcal">0 kcal</span> &middot; <span id="rec-day-sgd">$0.00</span>
           </div>
         </div>
@@ -580,7 +1287,7 @@
 
             <details class="inspector">
               <summary>How Workflow 12 scores places in code (no AI)</summary>
-              <div style="margin-top: 8px; color: var(--ink-2); line-height: 1.5;">
+              <div style="margin-top: 8px; color: var(--ink); line-height: 1.5;">
                 <code>+2</code> healthier cuisine tag (salad, soup, yong_tau_foo, fish, poke, vegetarian, vegan, vietnamese, sandwich, juice)<br>
                 <code>+2</code> tagged <code>diet:vegetarian</code> or <code>diet:vegan</code> &middot; <code>+0.5</code> food court (variety of stalls)<br>
                 <code>-1</code> fast food outlet &middot; <code>-2</code> less healthy cuisine tag (burger, fried_chicken, pizza, bubble_tea, dessert)
@@ -908,6 +1615,7 @@
   <!-- Scripts: MapLibre (3D map), Config, App Logic, and Pinned @n8n/chat@1.41.4 -->
   <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
   <script src="config.js"></script>
+  <script src="buddy.js"></script>
   <script src="app.js"></script>
 
   <!-- Pinned @n8n/chat@1.41.4 widget (Lesson 12 rule: keep version 1.41.4 & one webhookUrl) -->
