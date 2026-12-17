@@ -1732,6 +1732,99 @@ details.inspector pre {
   height: 100%;
 }
 
+/* Fit the map + chat row to the space left on screen (--map-fit is set by app.js),
+   so both are fully visible the moment the Map tab opens */
+#panel-map .map-chat-layout {
+  height: var(--map-fit, 560px);
+}
+#map-chat-slot,
+#panel-map .map-card {
+  min-height: 0;
+}
+#map-chat-slot .chat-panel-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#map-chat-slot #chat {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+}
+
+/* Left side of the Map tab: Assistant OR Search places, switched by the buttons on top */
+.map-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+.map-side-switch,
+.map-list-switch {
+  display: flex;
+  flex: none;
+}
+.map-side-switch .seg-btn,
+.map-list-switch .seg-btn {
+  flex: 1;
+}
+#map-chat-slot {
+  flex: 1 1 auto;
+}
+#map-chat-slot[hidden],
+.map-search-panel[hidden],
+.map-list[hidden] {
+  display: none !important;
+}
+.map-search-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.map-search-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.map-search-row,
+.map-filter-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.map-search-row .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.map-search-row .btn {
+  flex: none;
+  white-space: nowrap;
+}
+.map-filter-row {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.map-filter-row .seg-group {
+  flex: 1 1 auto;
+}
+.map-filter-row .seg-btn {
+  flex: 1;
+}
+.map-filter-row .select {
+  flex: none;
+  width: auto;
+}
+.map-list .card-subtitle {
+  margin: 0 0 8px;
+}
+#panel-map .map-card #nearby-map {
+  min-height: 0;
+}
+
 .map-card {
   display: flex;
   flex-direction: column;
@@ -1999,6 +2092,18 @@ details.inspector pre {
   /* Stacked on narrow screens: map first, chat under it */
   .map-chat-layout .map-card {
     order: -1;
+  }
+
+  /* Stacked and fitted to the screen: map on top, chat below */
+  #panel-map .map-chat-layout {
+    grid-template-rows: minmax(0, 45fr) minmax(0, 55fr);
+    gap: 12px;
+  }
+  /* Save room so both fit: the map's own corner still shows "© OpenStreetMap" */
+  #panel-map #map-osm-attribution,
+  #map-chat-slot .chat-hint,
+  body[data-tab="map"] .fab {
+    display: none;
   }
 
   .chat-panel-card {

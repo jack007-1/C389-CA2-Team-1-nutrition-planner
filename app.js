@@ -8,6 +8,25 @@
 (function () {
   "use strict";
 
+  // The n8n chat widget calls scrollIntoView() on every new message. That also scrolls the
+  // whole page, which jumped the user down the screen. Inside #chat, scroll only the chat's
+  // own message box (to its newest message) and leave the page where it is.
+  const nativeScrollIntoView = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = function (arg) {
+    const chat = document.getElementById("chat");
+    if (chat && chat.contains(this)) {
+      let box = this.parentElement;
+      while (box && box !== chat) {
+        const oy = getComputedStyle(box).overflowY;
+        if ((oy === "auto" || oy === "scroll") && box.scrollHeight > box.clientHeight) break;
+        box = box.parentElement;
+      }
+      if (box && box !== chat) box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
+      return;
+    }
+    return nativeScrollIntoView.call(this, arg);
+  };
+
   const STORAGE_SETTINGS_KEY = "ca2_team2_settings_v1";
   // v3: receipt items now live only in meals (linked by receipt_id), so old v2 sample data is not reused
   const STORAGE_PREVIEW_KEY = "ca2_team2_preview_data_v3";
@@ -323,7 +342,8 @@
     liveProfile: null,
     liveProfileFound: false,
     liveProfileOnline: false,
-    mapDiet: "",
+    mapDiet: "none",
+    mapDietPicked: false,
     mapResults: [],
     mapSaved: [],
     mapCentre: null,
@@ -460,8 +480,22 @@
     }
   }
 
+  // Size the map + chat row to the space left below it, so both show in full on open
+  function fitMapRow() {
+    const row = document.querySelector("#panel-map .map-chat-layout");
+    if (!row || state.activeTab !== "map") return;
+    const top = row.getBoundingClientRect().top + window.scrollY;
+    const bnav = document.querySelector(".bottom-nav");   // fixed bar on phones covers the bottom
+    const bottom = bnav && getComputedStyle(bnav).display !== "none" ? bnav.offsetHeight : 0;
+    const h = Math.max(420, window.innerHeight - top - bottom - 16);
+    row.style.setProperty("--map-fit", Math.round(h) + "px");
+    if (state.map) state.map.resize();
+  }
+  window.addEventListener("resize", fitMapRow);
+
   function switchTab(tabName) {
     state.activeTab = tabName;
+    document.body.dataset.tab = tabName;
     if (window.gymBuddy) window.gymBuddy.setTab(tabName);
     placeChatCard(tabName);
     document.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -476,6 +510,8 @@
     setBottomNavActive(bnavKey);
 
     if (tabName === "map") {
+      window.scrollTo(0, 0);
+      fitMapRow();
       initOrResizeMap();
       loadSavedPlaces();
     } else if (tabName === "profile") {
@@ -1887,6 +1923,7 @@
     if (data.status === "ok" && data.profile) {
       state.liveProfile = data;
       state.liveProfileFound = true;
+      syncMapDietToProfile();
       const p = data.profile;
       const prog = data.progress || { available: false };
       const pct = prog.available && prog.percent_of_goal !== null ? Math.round(prog.percent_of_goal) : 0;
@@ -2168,12 +2205,24 @@
     }
   }
 
+  // Diet filter: Any / Halal / Vegetarian / Vegan. It starts on the Profile's diet
+  // until the user picks one, and the chosen value is always sent to Workflow 12.
+  function setMapDiet(diet) {
+    const d = ["none", "halal", "vegetarian", "vegan"].includes(diet) ? diet : "none";
+    state.mapDiet = d;
+    document.querySelectorAll("#map-diet-pills .seg-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.diet === d);
+    });
+  }
+  function syncMapDietToProfile() {
+    if (state.mapDietPicked) return;
+    const diet = state.liveProfile?.profile?.dietary_pref;
+    setMapDiet(diet ? String(diet).trim().toLowerCase() : "none");
+  }
   document.querySelectorAll("#map-diet-pills .seg-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-      state.mapDiet = btn.dataset.diet;
-      document.querySelectorAll("#map-diet-pills .seg-btn").forEach((b) => {
-        b.classList.toggle("active", b === btn);
-      });
+      state.mapDietPicked = true;
+      setMapDiet(btn.dataset.diet);
     });
   });
 
@@ -2205,7 +2254,7 @@
 
     const res = await postWebhook(url, payload);
     searchBtn.disabled = false;
-    searchBtn.textContent = "Search Nearby";
+    searchBtn.textContent = "Search";
 
     const data = res.data || {};
     if (res.networkError || data.status === "error") {
@@ -2451,17 +2500,36 @@
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => runNearbySearch({ lat: Number(pos.coords.latitude.toFixed(5)), lon: Number(pos.coords.longitude.toFixed(5)) }),
-      () => showBanner("map-banner", "warn", "Location denied. Type an area or click Demo: Woodlands (RP)."),
+      () => showBanner("map-banner", "warn", "Location denied. Type an area or MRT instead (e.g. Woodlands)."),
       { timeout: 8000 }
     );
   });
 
-  document.getElementById("map-rp-btn").addEventListener("click", () => {
-    document.getElementById("map-area-input").value = "Woodlands";
-    runNearbySearch({ lat: 1.4422, lon: 103.7854 });
-  });
+  // Map tab, left side: switch between the Assistant and the Search places panel
+  function setSwitch(groupSel, attr, value) {
+    document.querySelectorAll(`${groupSel} .seg-btn`).forEach((b) => {
+      const on = b.dataset[attr] === value;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-selected", String(on));
+    });
+  }
+  function setMapSide(side) {
+    setSwitch(".map-side-switch", "side", side);
+    document.getElementById("map-chat-slot").hidden = side !== "chat";
+    document.getElementById("map-search-panel").hidden = side !== "search";
+  }
+  function setMapList(which) {
+    setSwitch(".map-list-switch", "list", which);
+    document.querySelectorAll(".map-list").forEach((el) => { el.hidden = el.dataset.list !== which; });
+  }
+  document.querySelectorAll(".map-side-switch .seg-btn").forEach((b) => b.addEventListener("click", () => setMapSide(b.dataset.side)));
+  document.querySelectorAll(".map-list-switch .seg-btn").forEach((b) => b.addEventListener("click", () => setMapList(b.dataset.list)));
 
-  document.getElementById("map-refresh-saved-btn").addEventListener("click", loadSavedPlaces);
+  document.getElementById("map-refresh-saved-btn").addEventListener("click", () => {
+    setMapSide("search");
+    setMapList("saved");
+    loadSavedPlaces();
+  });
 
   // =========================================================================
   // Quick Actions & Settings

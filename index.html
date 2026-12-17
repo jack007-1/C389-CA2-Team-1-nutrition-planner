@@ -937,25 +937,6 @@
             <span class="tag live">Live</span>
           </div>
 
-          <p class="examples-label">Try one (tap to put it in the chat box)</p>
-          <ul class="examples-list">
-            <li>
-              <button type="button" class="example-chip" data-copy-prompt="I had steamed chicken rice for lunch, $5.00">
-                <span>Chicken rice for lunch, $5</span><span class="copy-hint"></span>
-              </button>
-            </li>
-            <li>
-              <button type="button" class="example-chip" data-copy-prompt="How much did I spend on food this month?">
-                <span>Food spending this month?</span><span class="copy-hint"></span>
-              </button>
-            </li>
-            <li>
-              <button type="button" class="example-chip" data-copy-prompt="Here is a photo of my lunch, please log it.">
-                <span>Log my lunch photo</span><span class="copy-hint"></span>
-              </button>
-            </li>
-          </ul>
-
           <p class="chat-hint">
             <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5" /><path d="M12 8h.01" /></svg>
             <span>Food photo &rarr; nutrition only. Receipt or menu photo &rarr; items <em>and</em> prices.</span>
@@ -1223,101 +1204,59 @@
         </div>
       </div>
 
-      <div class="banner warn">
-        <span>
-          <strong>Tag-based guide only:</strong> Ranking checks OpenStreetMap tags (<code>cuisine</code>, <code>diet:*</code>, <code>amenity</code>) to surface <em>likely healthier</em> venues. Many SG hawker stalls lack tags &mdash; not a nutrition verification.
-        </span>
-      </div>
-
       <div id="map-banner" class="banner hidden"></div>
 
-      <!-- Top row: chat (left) and 3D map (right) side by side.
+      <!-- Top row: left side (Assistant OR Search, switched by the buttons) and the 3D map on the right.
            The Assistant card from Today & Chat is moved into #map-chat-slot while this tab is open (same conversation). -->
       <div class="map-chat-layout">
-        <div id="map-chat-slot"></div>
+        <div class="map-side">
+          <div class="seg-group map-side-switch" role="tablist" aria-label="Left panel">
+            <button type="button" class="seg-btn active" role="tab" aria-selected="true" data-side="chat">Assistant</button>
+            <button type="button" class="seg-btn" role="tab" aria-selected="false" data-side="search">Search places</button>
+          </div>
+          <div id="map-chat-slot"></div>
+          <div class="card map-search-panel" id="map-search-panel" hidden>
+            <form id="map-search-form" class="map-search-form">
+              <div class="map-search-row">
+                <input id="map-area-input" class="input" type="text" maxlength="60"
+                  placeholder="Area or MRT (blank = Profile area)" aria-label="Singapore area or MRT" />
+                <button type="submit" class="btn btn-primary" id="map-search-btn">Search</button>
+                <button type="button" class="btn" id="map-gps-btn" title="Search around my current location">&#128205; Near me</button>
+              </div>
+              <div class="map-filter-row">
+                <div class="seg-group" id="map-diet-pills" role="group" aria-label="Dietary filter">
+                  <button type="button" class="seg-btn active" data-diet="none">Any</button>
+                  <button type="button" class="seg-btn" data-diet="halal">Halal</button>
+                  <button type="button" class="seg-btn" data-diet="vegetarian">Vegetarian</button>
+                  <button type="button" class="seg-btn" data-diet="vegan">Vegan</button>
+                </div>
+                <select id="map-radius-input" class="select" aria-label="Search radius">
+                  <option value="500">500 m</option>
+                  <option value="1000" selected>1 km</option>
+                  <option value="2000">2 km</option>
+                </select>
+              </div>
+            </form>
+
+            <div class="seg-group map-list-switch" role="tablist" aria-label="Places list">
+              <button type="button" class="seg-btn active" role="tab" aria-selected="true" data-list="results">Ranked (top 10)</button>
+              <button type="button" class="seg-btn" role="tab" aria-selected="false" data-list="saved">Saved favourites</button>
+            </div>
+            <div class="map-list" data-list="results">
+              <p class="card-subtitle" id="map-results-meta">Search an area to see places, distance and why they rank</p>
+              <div id="map-results-list"></div>
+            </div>
+            <div class="map-list" data-list="saved" hidden>
+              <p class="card-subtitle" id="saved-places-meta">Up to 30 favourite places</p>
+              <div id="saved-places-list"></div>
+            </div>
+          </div>
+        </div>
         <div class="card map-card">
           <div id="nearby-map" aria-label="Singapore nearby food map"></div>
           <p class="osm-attribution-note" id="map-osm-attribution">
             3D map: drag to move, right-click drag (or two fingers) to tilt and turn &middot; Tiles: OpenFreeMap &middot; &copy; OpenStreetMap contributors &middot; Geocoding via Nominatim (max 1 req/s) &middot; POI query via Overpass
           </p>
-        </div>
-      </div>
-
-      <div class="map-layout">
-        <!-- Left: Search Controls -->
-        <div>
-          <div class="card">
-            <form id="map-search-form" class="form-grid">
-              <div class="form-field">
-                <label for="map-area-input">Singapore Area / MRT (blank = Profile area)</label>
-                <input id="map-area-input" class="input" type="text" maxlength="60"
-                  placeholder="e.g. Woodlands, Jurong East" />
-              </div>
-
-              <div class="form-field">
-                <label for="map-radius-input">Search Radius</label>
-                <select id="map-radius-input" class="select">
-                  <option value="400">400 m (~5 min walk)</option>
-                  <option value="800">800 m (~10 min walk)</option>
-                  <option value="1000" selected>1,000 m (default)</option>
-                  <option value="1500">1,500 m</option>
-                  <option value="2500">2,500 m</option>
-                </select>
-              </div>
-
-              <div class="form-field full">
-                <label>Dietary Filter</label>
-                <div class="seg-group" id="map-diet-pills" role="group" aria-label="Dietary filter">
-                  <button type="button" class="seg-btn active" data-diet="">Profile Default</button>
-                  <button type="button" class="seg-btn" data-diet="none">None</button>
-                  <button type="button" class="seg-btn" data-diet="halal">Halal</button>
-                  <button type="button" class="seg-btn" data-diet="vegetarian">Vegetarian</button>
-                  <button type="button" class="seg-btn" data-diet="vegan">Vegan</button>
-                </div>
-              </div>
-
-              <div class="form-field full">
-                <div class="btn-row">
-                  <button type="submit" class="btn btn-primary" id="map-search-btn">Search Nearby</button>
-                  <button type="button" class="btn" id="map-gps-btn">Use My Location</button>
-                  <button type="button" class="btn btn-sm" id="map-rp-btn">Demo: Woodlands (RP)</button>
-                </div>
-              </div>
-            </form>
-
-            <details class="inspector">
-              <summary>How Workflow 12 scores places in code (no AI)</summary>
-              <div style="margin-top: 8px; color: var(--ink); line-height: 1.5;">
-                <code>+2</code> healthier cuisine tag (salad, soup, yong_tau_foo, fish, poke, vegetarian, vegan, vietnamese, sandwich, juice)<br>
-                <code>+2</code> tagged <code>diet:vegetarian</code> or <code>diet:vegan</code> &middot; <code>+0.5</code> food court (variety of stalls)<br>
-                <code>-1</code> fast food outlet &middot; <code>-2</code> less healthy cuisine tag (burger, fried_chicken, pizza, bubble_tea, dessert)
-              </div>
-            </details>
-          </div>
-
-        </div>
-
-        <!-- Right: Ranked Search Results + Saved Places CRUD -->
-        <div>
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h3 class="card-title">Ranked Places (Top 10)</h3>
-                <p class="card-subtitle" id="map-results-meta">Search an area to see places, distance and why they rank</p>
-              </div>
-            </div>
-            <div id="map-results-list"></div>
-          </div>
-
-          <div class="card" style="margin-top: 14px;">
-            <div class="card-header">
-              <div>
-                <h3 class="card-title">Saved Favourites</h3>
-                <p class="card-subtitle" id="saved-places-meta">Up to 30 favourite places</p>
-              </div>
-            </div>
-            <div id="saved-places-list"></div>
-          </div>
         </div>
       </div>
     </section>
